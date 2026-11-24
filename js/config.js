@@ -163,6 +163,12 @@ const DEFAULT_CONFIG = {
   backup: {
     reminderDays: 14,
   },
+
+  /* Monster tracker money saved (weekly target is per week, see monsters.js) */
+  monsters: {
+    baselinePerDay: 3,      /* cans a day before tracking (old normal) */
+    pricePerCan:    3.00,   /* euro */
+  },
 };
 
 /* ----------------------------------------------------------

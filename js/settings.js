@@ -25,6 +25,7 @@ function renderSettings() {
   frag.appendChild(buildStepsCard());
   frag.appendChild(buildScoreCard());
   frag.appendChild(buildWeeklyChecksSettingsCard());
+  frag.appendChild(buildMonsterSettingsCard());
   frag.appendChild(buildResetCard());
 
   body.innerHTML = '';
@@ -119,6 +120,14 @@ function buildWeeklyChecksSettingsCard() {
     ${sRow('Amber up to', `seconds (${fmtMmss(r.amber)}, slower = red)`, 'weeklyChecks.bronco.amber', r.amber, 60, 900)}
     ${sRow('Best before the app', `seconds (${fmtMmss(r.priorBest)})`, 'weeklyChecks.bronco.priorBest', r.priorBest, 60, 900)}
     ${sRow('Goal', `seconds (${fmtMmss(r.goal)})`, 'weeklyChecks.bronco.goal', r.goal, 60, 900, true)}`);
+}
+
+function buildMonsterSettingsCard() {
+  const m = CONFIG.monsters;
+  return card('Monster tracker', `
+    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Money saved = max(0, baseline x days - cans) x price, per week. The weekly target is set on the Progress tab.</div>
+    ${sRow('Baseline', 'cans a day (old normal)', 'monsters.baselinePerDay', m.baselinePerDay, 0, 20, false, '', 0.5)}
+    ${sRow('Price per can', 'euro', 'monsters.pricePerCan', m.pricePerCan, 0, 20, true, '', 0.05)}`);
 }
 
 function buildSampleDataCard() {

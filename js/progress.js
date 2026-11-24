@@ -26,6 +26,7 @@ async function renderProgress() {
     const evals   = loadGoals().map(g => evaluateGoal(g, entries, today));
 
     const frag = document.createDocumentFragment();
+    frag.appendChild(buildMonsterSection(entries));
     frag.appendChild(buildProgTabs());
     if (_progView === 'weight') buildWeightView(entries, evals).forEach(el => frag.appendChild(el));
     else                        buildGoalsView(evals).forEach(el => frag.appendChild(el));
@@ -447,6 +448,7 @@ function attachProgressHandlers(entries, evals) {
   const body = document.getElementById('progress-body');
   const on = (sel, fn) => body.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => fn(el)));
 
+  attachMonsterSectionHandlers(body, renderProgress);
   on('[data-prog-view]',    el => { _progView = el.dataset.progView; renderProgress(); });
   on('[data-weight-range]', el => { _weightRange = el.dataset.weightRange; renderProgress(); });
   on('[data-goal-filter]',  el => { _goalFilter = el.dataset.goalFilter; renderProgress(); });

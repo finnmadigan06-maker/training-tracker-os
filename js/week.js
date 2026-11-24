@@ -22,7 +22,9 @@ async function renderWeek() {
     const frag = document.createDocumentFragment();
     frag.appendChild(buildWeekNav(data));
     frag.appendChild(buildHeroCard(data));
-    frag.appendChild(buildMetricGrid(data));
+    const grid = buildMetricGrid(data);
+    grid.insertAdjacentHTML('beforeend', monsterTileHtml(data.mondayStr));
+    frag.appendChild(grid);
     frag.appendChild(buildWeeklyChecksCard(data.mondayStr));
     frag.appendChild(buildDailyChart(data, data.prevWeek));
     frag.appendChild(buildCategoryChart(data));

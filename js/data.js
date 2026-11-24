@@ -316,6 +316,7 @@ async function exportData() {
     settings: JSON.parse(settings),
     goals:    loadGoals(),
     weeks:    loadWeeks(),
+    monsters: loadMonsters(),
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -375,6 +376,9 @@ async function importData(jsonString) {
   /* Week records: phases and weekly checks (older backups have none:
      keep the current ones; past phases are locked again after import) */
   if (payload.weeks && typeof payload.weeks === 'object') saveWeeks(payload.weeks);
+
+  /* Monster cans and weekly targets (older backups have none: keep the current ones) */
+  if (payload.monsters && typeof payload.monsters === 'object') saveMonsters(payload.monsters);
 
   /* A restored backup may predate the new match defaults: check it again */
   localStorage.removeItem('tt_cfg_match_v2');

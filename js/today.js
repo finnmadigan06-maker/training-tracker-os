@@ -55,6 +55,7 @@ async function renderToday({ keepTyped = true } = {}) {
     frag.appendChild(buildActivitiesSection());
     frag.appendChild(buildRecoverySection(recovery));
     frag.appendChild(buildDietSection(takeaways, desserts, drink));
+    frag.appendChild(buildMonsterTodayCard(_selectedDate));
     frag.appendChild(buildStepsSection(steps));
     frag.appendChild(buildBodyweightSection(weights));
     frag.appendChild(buildLoggedSection(todayEntries));
@@ -147,6 +148,8 @@ function attachTodayHandlers() {
   body.querySelector('#clear-drink')?.addEventListener('click', async () => {
     await clearDrinkEntry(_selectedDate); renderToday();
   });
+
+  attachMonsterTodayHandlers(body, _selectedDate, () => renderToday());
 
   body.querySelector('#steps-save')?.addEventListener('click', saveSteps);
   body.querySelector('#steps-input')?.addEventListener('keydown', e => {

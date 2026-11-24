@@ -66,6 +66,7 @@ const GOAL_METRICS = {
                         value: es => weekTakeawayDamage(es) },
   'limit:drinks':     { group: 'Limits', label: 'Drinks points (at most)', unit: 'pts', mode: 'limit', whole: true,
                         value: es => weekDrinksPoints(es) },
+  'limit:monsters':   { group: 'Limits', label: 'Monsters per week (at most)', unit: 'cans', mode: 'limit', whole: true },
   'manual':           { group: 'Manual', label: 'Manual count (+1 / -1)', unit: '', mode: 'count', whole: true },
 };
 
@@ -151,6 +152,7 @@ function goalValue(goal, entries, from, to) {
   if (k === 'manual') {
     return sumBy((goal.manualLog || []).filter(l => l.date >= from && l.date <= to), l => l.delta);
   }
+  if (k === 'limit:monsters') return monsterCount(from, to);   /* kept outside the entries store */
   const es = entriesBetween(entries, from, to);
   if (k === 'weight') {
     return avgOrNull(es.filter(e => e.type === 'bodyweight').map(e => e.kg));
