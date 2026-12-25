@@ -207,28 +207,41 @@ function squatRowHtml(mondayStr) {
     </div>`;
 }
 
-/* Fatigued shooting test (Saturday): score out of the max in Settings */
+/* Fatigued shooting test (Saturday): left side + right side of the
+   goal, each out of half the max (7 + 7 = 14 by default) */
 function shootingRowHtml(mondayStr) {
   const rec = getWeekRec(mondayStr), weeks = loadWeeks(), c = CONFIG.weeklyChecks.shooting;
+  const side = c.max / 2;
   const before = weeksWith('shooting').filter(m => m < mondayStr);
   const prev = before[before.length - 1];
-  let chip = '';
-  if (typeof rec.shooting === 'number' && prev) {
-    const diff = rec.shooting - weeks[prev].shooting;
-    chip = `<span class="chip chip-${diff > 0 ? 'good' : diff < 0 ? 'bad' : 'none'}">${diff > 0 ? '▲' : diff < 0 ? '▼' : '='} ${Math.abs(diff)} vs w/c ${fmtWeekOf(prev)}</span>`;
+  let chips = '';
+  if (typeof rec.shooting === 'number') {
+    chips += `<span class="chip chip-${c.target > 0 ? (rec.shooting >= c.target ? 'good' : 'warn') : 'none'}">● ${rec.shooting} / ${c.max}</span>`;
+    if (prev) {
+      const diff = rec.shooting - weeks[prev].shooting;
+      chips += `<span class="chip chip-${diff > 0 ? 'good' : diff < 0 ? 'bad' : 'none'}">${diff > 0 ? '▲' : diff < 0 ? '▼' : '='} ${Math.abs(diff)} vs w/c ${fmtWeekOf(prev)}</span>`;
+    }
+    if (typeof rec.shootingL === 'number' && typeof rec.shootingR === 'number' && rec.shootingL !== rec.shootingR) {
+      chips += `<span class="wc-note">Weaker side: ${rec.shootingL < rec.shootingR ? 'left' : 'right'}</span>`;
+    }
   }
   return `
     <div class="wc-row">
       <div class="wc-head">
         <div class="form-label">Fatigued shooting
-          <div class="form-sublabel">Saturday's test, out of ${c.max}${c.target > 0 ? `. Target ${c.target}` : ''}</div></div>
+          <div class="form-sublabel">Saturday's test, left + right side, out of ${c.max}${c.target > 0 ? `. Target ${c.target}` : ''}</div></div>
         <div class="wc-inputs">
-          <input type="number" step="1" min="0" max="${c.max}" inputmode="numeric"
-            class="input-field input-field-sm" id="wc-shooting" placeholder="/ ${c.max}"
-            value="${rec.shooting ?? ''}" style="width:72px;">
+          <span class="wc-x">L</span>
+          <input type="number" step="1" min="0" max="${side}" inputmode="numeric"
+            class="input-field input-field-sm" id="wc-shoot-l" placeholder="L /${side}"
+            value="${rec.shootingL ?? ''}" style="width:64px;">
+          <span class="wc-x">R</span>
+          <input type="number" step="1" min="0" max="${side}" inputmode="numeric"
+            class="input-field input-field-sm" id="wc-shoot-r" placeholder="R /${side}"
+            value="${rec.shootingR ?? ''}" style="width:64px;">
         </div>
       </div>
-      ${chip ? `<div class="wc-chips">${chip}</div>` : ''}
+      ${chips ? `<div class="wc-chips">${chips}</div>` : ''}
     </div>`;
 }
 
@@ -315,11 +328,15 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
   card.querySelector('#wc-squat-kg').addEventListener('change', saveSquat);
   card.querySelector('#wc-squat-reps').addEventListener('change', saveSquat);
 
-  card.querySelector('#wc-shooting').addEventListener('change', () => {
-    const v = num('#wc-shooting'), max = CONFIG.weeklyChecks.shooting.max;
-    if (v !== null && (isNaN(v) || v < 0 || v > max)) return showToast(`Enter a score from 0 to ${max}.`, 'error');
-    save({ shooting: v }, v === null ? 'Shooting cleared.' : 'Shooting score saved.');
-  });
+  const saveShooting = () => {
+    const l = num('#wc-shoot-l'), r = num('#wc-shoot-r'), side = CONFIG.weeklyChecks.shooting.max / 2;
+    const bad = v => v !== null && (isNaN(v) || v < 0 || v > side || v % 1);
+    if (bad(l) || bad(r)) return showToast(`Enter each side as 0 to ${side}.`, 'error');
+    save({ shootingL: l, shootingR: r, shooting: l !== null && r !== null ? l + r : null },
+      l === null && r === null ? 'Shooting cleared.' : l !== null && r !== null ? `Shooting ${l + r} / ${side * 2} saved.` : 'Saved. Add the other side for the total.');
+  };
+  card.querySelector('#wc-shoot-l').addEventListener('change', saveShooting);
+  card.querySelector('#wc-shoot-r').addEventListener('change', saveShooting);
 
   const money = (id, field, label) => card.querySelector(id).addEventListener('change', () => {
     const v = num(id);

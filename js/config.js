@@ -162,7 +162,7 @@ const DEFAULT_CONFIG = {
               priorBest: 296, goal: 270,         /* 4:56 best before the app, 4:30 long-term goal */
               seasonTarget: 296 },               /* Season 1: beat 4:56 */
     squat:  { goal: 0 },                         /* top set kg goal, 0 = not set */
-    shooting: { max: 10, target: 0 },            /* fatigued shooting test (Saturday), score out of max */
+    shooting: { max: 14, target: 0 },            /* fatigued shooting test (Saturday): 7 left + 7 right */
   },
 
   sleep: {
@@ -220,8 +220,8 @@ function loadConfig() {
   try {
     const stored = localStorage.getItem('tt_config');
     if (!stored) return deepClone(DEFAULT_CONFIG);
-    return migrateLifeOsV1(migrateBodyWeightSettings(
-      migrateMatchSettings(deepMerge(deepClone(DEFAULT_CONFIG), JSON.parse(stored)))));
+    return migrateShooting14(migrateLifeOsV1(migrateBodyWeightSettings(
+      migrateMatchSettings(deepMerge(deepClone(DEFAULT_CONFIG), JSON.parse(stored))))));
   } catch {
     return deepClone(DEFAULT_CONFIG);
   }
@@ -270,6 +270,16 @@ function migrateLifeOsV1(cfg) {
   if (b.green === 96)   b.green = 105;
   if (b.amber === 91.5) b.amber = 100;
   cfg.migrations.lifeOsV1 = true;
+  localStorage.setItem('tt_config', JSON.stringify(cfg));
+  return cfg;
+}
+
+/* One-time: the shooting test is out of 14 (7 per side), not the old default 10 */
+function migrateShooting14(cfg) {
+  cfg.migrations = cfg.migrations || {};
+  if (cfg.migrations.shooting14) return cfg;
+  if (cfg.weeklyChecks.shooting.max === 10) cfg.weeklyChecks.shooting.max = 14;
+  cfg.migrations.shooting14 = true;
   localStorage.setItem('tt_config', JSON.stringify(cfg));
   return cfg;
 }

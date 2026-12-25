@@ -117,7 +117,7 @@ function buildTargetsCard() {
     ${sRowStr('Weight target by', 'date', 'targets.weightBy', t.weightBy, 'date')}
     ${sRowStr('Progress photos', 'link to your album', 'targets.photosUrl', escapeHtml(t.photosUrl || ''), 'url')}
     ${sRow('Squat goal', 'kg top set (0 = not set)', 'weeklyChecks.squat.goal', c.squat.goal, 0, 500, false, '', 2.5)}
-    ${sRow('Shooting test', 'scored out of', 'weeklyChecks.shooting.max', c.shooting.max, 1, 100)}
+    ${sRow('Shooting test', 'scored out of (half per side)', 'weeklyChecks.shooting.max', c.shooting.max, 2, 100, false, '', 2)}
     ${sRow('Shooting target', 'score (0 = not set)', 'weeklyChecks.shooting.target', c.shooting.target, 0, 100, true)}
     <div class="form-sublabel" style="margin-top:8px;">Bench, Bronco and Monster targets are in their own sections.</div>`);
 }
