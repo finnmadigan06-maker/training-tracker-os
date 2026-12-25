@@ -1,0 +1,360 @@
+/* ============================================================
+   HOME  --  one phone screen, no scrolling (Life OS brief section 5)
+     1. Never-miss-twice flag (only when yesterday slipped)
+     2. Today: planned session, steps / calories / protein, sauna / ice tick
+     3. This week: 5 KPI bars
+     4. This month: Bronco, bench, squat, money
+     5. Countdown to the next goal
+     6. Quick-log row
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   Never miss twice
+   A day slipped if it had: calories 300+ over target, a planned
+   session missed, or an unplanned drinks night. The flag shows
+   today when yesterday slipped, so one clean day clears it.
+   ---------------------------------------------------------- */
+async function slipReasons(date) {
+  const es  = await getEntriesByDate(date);
+  const pd  = planDay(getPlan(weekStartStr(date)), date, es, todayStr());
+  const out = [];
+  const n = es.find(e => e.type === 'nutrition');
+  const target = calorieTarget(pd.dayType);
+  if (n && n.calories > target + 300) out.push(`${n.calories - target} kcal over`);
+  const missed = pd.items.filter(i => i.status === 'missed');
+  if (missed.length) out.push(`missed ${missed.map(i => i.label).join(', ')}`);
+  if (es.some(e => e.type === 'drink' && e.planned === false)) out.push('unplanned drinks night');
+  return out;
+}
+
+async function neverMissTwice(today = todayStr()) {
+  const yesterday = addDays(today, -1);
+  const reasons = await slipReasons(yesterday);
+  if (!reasons.length) return null;
+  const twice = (await slipReasons(addDays(today, -2))).length > 0;
+  return { reasons, twice };
+}
+
+/* ----------------------------------------------------------
+   Numbers for the screen
+   ---------------------------------------------------------- */
+function wakeOk(time) {
+  const t = CONFIG.targets;
+  const [h, m] = t.wake.split(':').map(Number);
+  const limit = h * 60 + m + (t.wakeGraceMin || 0);
+  const [wh, wm] = time.split(':').map(Number);
+  return wh * 60 + wm <= limit;
+}
+
+function avgKg(list) {
+  const kg = list.filter(e => e.type === 'bodyweight' && e.kg > 0).map(e => e.kg);
+  return kg.length ? kg.reduce((a, b) => a + b, 0) / kg.length : null;
+}
+
+/* Best value of a week-record field over the weeks starting in this month */
+function monthBest(field, monthKey, pick = Math.max) {
+  const weeks = loadWeeks();
+  const vals = Object.keys(weeks).filter(m => m.slice(0, 7) === monthKey && typeof weeks[m][field] === 'number')
+    .map(m => weeks[m][field]);
+  return vals.length ? pick(...vals) : null;
+}
+
+function nextCountdown(today) {
+  const items = [];
+  loadGoals().filter(g => g.kind === 'deadline' && !g.archived && g.end >= today)
+    .forEach(g => items.push({ label: g.name, date: g.end }));
+  const t = CONFIG.targets;
+  if (t.weightBy >= today) items.push({ label: `${t.weightKg} kg`, date: t.weightBy });
+  const season = CONFIG.phases.schedule.filter(p => p.phase === 'season' && p.start >= today)
+    .sort((a, b) => a.start < b.start ? -1 : 1)[0];
+  if (season) items.push({ label: 'League starts', date: season.start });
+  items.sort((a, b) => a.date < b.date ? -1 : 1);
+  return items[0] || null;
+}
+
+/* ----------------------------------------------------------
+   Render
+   ---------------------------------------------------------- */
+const fmtInt = n => Math.round(n).toLocaleString('en-IE');
+const clamp01 = v => Math.max(0, Math.min(1, v));
+
+function kpiRow({ label, value, frac, tone, note }) {
+  return `
+    <div class="kpi">
+      <div class="kpi-top"><span class="kpi-label">${label}</span><span class="kpi-val mono">${value}</span></div>
+      <div class="kpi-bar"><div class="kpi-fill tone-${tone}" style="width:${Math.round(clamp01(frac) * 100)}%;"></div></div>
+      ${note ? `<div class="kpi-note">${note}</div>` : ''}
+    </div>`;
+}
+
+function miniBar(label, cur, target, unit, goodWhenOver = true) {
+  const frac = target ? cur / target : 0;
+  const tone = cur === null ? 'none' : goodWhenOver ? (frac >= 1 ? 'good' : 'warn') : (frac <= 1 ? 'good' : 'bad');
+  return `
+    <div class="mini">
+      <div class="mini-label">${label}</div>
+      <div class="mini-val mono">${cur === null ? '--' : fmtInt(cur)}<span>/${fmtInt(target)}${unit}</span></div>
+      <div class="kpi-bar"><div class="kpi-fill tone-${tone}" style="width:${Math.round(clamp01(frac || 0) * 100)}%;"></div></div>
+    </div>`;
+}
+
+async function renderHome() {
+  const body = document.getElementById('home-body');
+  try {
+    const today  = todayStr();
+    const monday = weekStartStr(today);
+    const last   = addWeeks(monday, -1);
+    const t      = CONFIG.targets;
+    const all    = await getEntriesByDateRange(last, weekSundayStr(monday));
+    const week   = all.filter(e => e.date >= monday);
+    const todayE = all.filter(e => e.date === today);
+    const plan   = ensurePlan(monday);
+    const pd     = planDay(plan, today, todayE, today);
+    const flag   = await neverMissTwice(today);
+
+    /* Today */
+    const steps = todayE.find(e => e.type === 'steps' && typeof e.steps === 'number')?.steps ?? null;
+    const nut   = todayE.find(e => e.type === 'nutrition');
+    const rec   = todayE.find(e => e.type === 'recovery');
+    const sessions = pd.items.length
+      ? pd.items.map(i => `<span class="plan-item st-${i.status}">${PLAN_ICON[i.status]}${i.label}</span>`).join('')
+      : `<span class="plan-item plan-rest">${plan ? 'Rest day' : 'No plan yet'}</span>`;
+
+    /* This week */
+    const prog = plan ? planProgress(plan, monday, week, today) : { planned: 0, done: 0, missed: [] };
+    const weekdays = weekDays(monday).slice(0, 5);
+    const wakes = weekdays.filter(d => { const s = week.find(e => e.type === 'sleep' && e.date === d); return s?.wakeTime && wakeOk(s.wakeTime); }).length;
+    const wakeMissed = weekdays.filter(d => d <= today).length - wakes;
+    const rec7 = getWeekRec(monday);
+    const fund = rec7.fundSaved ?? 0;
+    const wNow = avgKg(week), wPrev = avgKg(all.filter(e => e.date < monday));
+    const dW = wNow !== null && wPrev !== null ? Math.round((wNow - wPrev) * 100) / 100 : null;
+    const wTone = dW === null ? 'none' : (dW <= -0.25 && dW >= -0.5) ? 'good' : dW < -0.5 ? 'warn' : dW <= 0 ? 'warn' : 'bad';
+    const sh = CONFIG.weeklyChecks.shooting;
+
+    /* This month */
+    const monthKey = today.slice(0, 7);
+    const bronco = monthBest('broncoSec', monthKey, Math.min);
+    const bench  = monthBest('benchKg', monthKey);
+    const squat  = monthBest('squatKg', monthKey);
+    const weeks  = loadWeeks();
+    const monthMondays = Object.keys(weeks).filter(m => m.slice(0, 7) === monthKey);
+    const moneyMonth = monthMondays.reduce((s, m) => s + (weeks[m].fundSaved || 0) + (weeks[m].sideIncome || 0), 0);
+    const mondaysInMonth = (() => { let n = 0; const d = strToDate(`${monthKey}-01`); while (d.getMonth() === strToDate(`${monthKey}-01`).getMonth()) { if (d.getDay() === 1) n++; d.setDate(d.getDate() + 1); } return n; })();
+    const wc = CONFIG.weeklyChecks;
+
+    const cd = nextCountdown(today);
+    const d = strToDate(today);
+
+    body.innerHTML = `
+      ${flag ? `
+        <div class="nmt-flag">
+          <b>Yesterday slipped.</b> Today is a normal reset day: train, meal prep only, lights out on time.
+          <div class="nmt-why">${flag.reasons.join(' · ')}${flag.twice ? ' · <b>2 days in a row</b>' : ''}</div>
+        </div>` : ''}
+
+      <div class="card home-card">
+        <div class="home-head">
+          <span class="home-title">Today</span>
+          <span class="plan-type type-${pd.dayType}">${pd.dayType === 'hard' ? 'H' : 'L'}</span>
+        </div>
+        <div class="home-sessions">${sessions}</div>
+        <div class="mini-row">
+          ${miniBar('Steps', steps, t.steps, '')}
+          ${miniBar('Calories', nut ? nut.calories : null, calorieTarget(pd.dayType), '', false)}
+          ${miniBar('Protein', nut ? nut.protein : null, t.protein, 'g')}
+        </div>
+        <div class="tick-row">
+          <button class="tick${rec?.saunaMin > 0 ? ' on' : ''}" data-tick="sauna">${rec?.saunaMin > 0 ? '✓' : '+'} Sauna</button>
+          <button class="tick${rec?.coldSessions > 0 ? ' on' : ''}" data-tick="cold">${rec?.coldSessions > 0 ? '✓' : '+'} Ice bath</button>
+        </div>
+      </div>
+
+      <div class="card home-card">
+        <div class="home-title">This week</div>
+        <div class="kpis">
+          ${kpiRow({ label: 'Sessions', value: plan ? `${prog.done} / ${prog.planned}` : 'no plan',
+            frac: prog.planned ? prog.done / prog.planned : 0, tone: prog.missed.length ? 'bad' : prog.done ? 'good' : 'none' })}
+          ${kpiRow({ label: `${t.wake} wakes`, value: `${wakes} / 5`, frac: wakes / 5, tone: wakeMissed > 0 ? 'warn' : wakes ? 'good' : 'none' })}
+          ${kpiRow({ label: 'Emergency fund', value: `€${fmtInt(fund)} / €${fmtInt(t.fundWeekly)}`, frac: fund / t.fundWeekly, tone: fund >= t.fundWeekly ? 'good' : fund ? 'warn' : 'none' })}
+          ${kpiRow({ label: 'Weight', value: wNow === null ? '--' : `${wNow.toFixed(1)}${dW !== null ? ` (${dW > 0 ? '+' : ''}${dW.toFixed(2)})` : ''}`,
+            frac: dW === null ? 0 : wTone === 'good' ? 1 : 0.5, tone: wTone })}
+          ${kpiRow({ label: 'Fatigued shooting', value: typeof rec7.shooting === 'number' ? `${rec7.shooting} / ${sh.max}` : `-- / ${sh.max}`,
+            frac: (rec7.shooting || 0) / sh.max, tone: typeof rec7.shooting !== 'number' ? 'none' : sh.target > 0 ? (rec7.shooting >= sh.target ? 'good' : 'warn') : 'good' })}
+        </div>
+      </div>
+
+      <div class="card home-card month-strip">
+        <div><span>Bronco</span><b class="mono">${bronco ? fmtMmss(bronco) : '--'}</b><i>beat ${fmtMmss(wc.bronco.seasonTarget)}</i></div>
+        <div><span>Bench</span><b class="mono">${bench ? fmt1(bench) : '--'}</b><i>/ ${fmt1(wc.bench.goal)} kg</i></div>
+        <div><span>Squat</span><b class="mono">${squat ? fmt1(squat) : '--'}</b><i>${wc.squat.goal > 0 ? `/ ${fmt1(wc.squat.goal)} kg` : 'no goal'}</i></div>
+        <div><span>Money</span><b class="mono">€${fmtInt(moneyMonth)}</b><i>/ €${fmtInt(t.fundWeekly * mondaysInMonth)}</i></div>
+      </div>
+
+      ${cd ? `<div class="countdown"><span>${escapeHtml(cd.label)} · ${fmtDate(cd.date)}</span><b class="mono">${daysDiff(today, cd.date)}</b><span>days</span></div>` : ''}
+
+      <div class="quick-row">
+        <button class="quick" data-quick="weight"><span>⚖️</span>Weight</button>
+        <button class="quick" data-quick="wake"><span>😴</span>Wake</button>
+        <button class="quick" data-quick="monster"><span>🥤</span>Monster</button>
+        <button class="quick" data-quick="session"><span>🏋️</span>Session</button>
+        <button class="quick" data-quick="diet"><span>🍺</span>Drink/food</button>
+        <button class="quick" data-quick="kcal"><span>🍽️</span>Calories</button>
+      </div>`;
+
+    document.getElementById('home-date').textContent = `${DAY_FULL[d.getDay()]} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`;
+    attachHomeHandlers(body);
+  } catch (err) {
+    body.innerHTML = `<div class="card"><p class="text-secondary">Error: ${escapeHtml(err.message)}</p></div>`;
+  }
+}
+
+/* Logging from another screen's popup lands back here */
+function refreshHomeIfVisible() {
+  if (!document.getElementById('screen-home')?.classList.contains('hidden')) renderHome();
+}
+
+/* ----------------------------------------------------------
+   Quick log (2 taps or fewer where possible)
+   ---------------------------------------------------------- */
+function attachHomeHandlers(body) {
+  const today = todayStr();
+
+  body.querySelectorAll('[data-tick]').forEach(b => b.addEventListener('click', async () => {
+    const existing = (await getEntriesByDateAndType(today, 'recovery'))[0]
+      || { id: `recovery-${today}`, date: today, type: 'recovery', saunaMin: 0, coldSessions: 0, stretchMin: 0 };
+    if (b.dataset.tick === 'sauna') {
+      if (existing.saunaMin > 0) return showToast('Sauna already logged. Change minutes on the Log tab.');
+      existing.saunaMin = 15;
+    } else {
+      if (existing.coldSessions > 0) return showToast('Ice bath already logged. Add more on the Log tab.');
+      existing.coldSessions = 1;
+    }
+    await putEntry(existing);
+    showToast(b.dataset.tick === 'sauna' ? 'Sauna logged (15 min).' : 'Ice bath logged.');
+    renderHome();
+  }));
+
+  body.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
+    _selectedDate = today;   /* quick log is always for today */
+    ({ weight: quickWeight, wake: quickWake, monster: quickMonster, session: quickSession, diet: quickDiet, kcal: quickKcal })[b.dataset.quick]();
+  }));
+}
+
+function quickNumberModal({ title, fields, onSave }) {
+  const c = document.createElement('div');
+  c.innerHTML = fields.map(f => `
+    <label class="form-label" style="display:block;margin-top:8px;">${f.label}</label>
+    <input type="text" inputmode="${f.mode || 'decimal'}" autocomplete="off" class="input-field mono" id="q-${f.id}"
+      placeholder="${f.placeholder || ''}" value="${f.value ?? ''}" style="width:100%;">`).join('') +
+    '<button class="btn btn-primary btn-full mt-12" id="q-save">Save</button>';
+  openModal({ title, content: c });
+  const first = c.querySelector('input'); setTimeout(() => first?.focus(), 50);
+  const go = () => onSave(Object.fromEntries(fields.map(f => [f.id, c.querySelector(`#q-${f.id}`).value.trim()])));
+  c.querySelector('#q-save').addEventListener('click', go);
+  c.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+}
+
+function quickWeight() {
+  quickNumberModal({ title: 'Morning weight', fields: [{ id: 'kg', label: 'kg', placeholder: '73.9' }],
+    onSave: async v => {
+      const kg = parseFloat(v.kg.replace(',', '.'));
+      if (!kg || kg < 20 || kg > 300) return showToast('Enter a valid weight.', 'error');
+      await addEntry({ date: todayStr(), type: 'bodyweight', kg: Math.round(kg * 10) / 10 });
+      closeModal(); showToast(`${kg} kg saved.`); renderHome();
+    } });
+}
+
+function quickWake() {
+  const c = document.createElement('div');
+  c.innerHTML = `<div class="wake-grid">${[1, 2, 3, 4, 5].map(n =>
+    `<button class="tile" data-feel="${n}" style="align-items:center;text-align:center;"><div class="tile-label mono">${n}</div><div class="tile-sub">${WAKE_LABELS[n]}</div></button>`).join('')}</div>
+    <p class="form-sublabel" style="margin-top:10px;">Bed and wake times go on the Sleep tab.</p>`;
+  openModal({ title: 'Wake feeling', content: c });
+  c.querySelectorAll('[data-feel]').forEach(b => b.addEventListener('click', async () => {
+    const today = todayStr();
+    const existing = (await getEntriesByDateAndType(today, 'sleep'))[0] || { id: `sleep-${today}`, date: today, type: 'sleep' };
+    await putEntry({ ...existing, wakeFeeling: +b.dataset.feel });
+    closeModal(); showToast(`Wake feeling ${b.dataset.feel} saved.`); renderHome();
+  }));
+}
+
+function quickMonster() {
+  const time = nowHHMM();
+  addCan(todayStr(), time);
+  const p = monsterPace();
+  showToast(`Can logged at ${fmtTime(time)} (${time >= MONSTER_LATE ? 'after' : 'before'} 2pm). ${p.cans} / ${p.target} this week.`);
+  renderHome();
+}
+
+/* Today's planned sessions first, then everything else */
+function quickSession() {
+  const today = todayStr();
+  const planned = planDayRec(getPlan(weekStartStr(today)), today).s;
+  const open = key => {
+    closeModal();
+    if (['fullBody', 'accessory', 'abs'].includes(key)) return openGymModal(key);
+    if (key === 'cardioEasy' || key === 'cardioHard') return openActivityModal('gymCardio');
+    if (key === 'padelLight' || key === 'padelHeavy') return openActivityModal('padel');
+    openActivityModal(key);
+  };
+  const btn = (k, star) => `<button class="pill" data-qs="${k}">${star ? '★ ' : ''}${PLAN_TYPES[k].label}</button>`;
+  const others = Object.keys(PLAN_TYPES).filter(k => !planned.includes(k));
+  const c = document.createElement('div');
+  c.innerHTML = `
+    ${planned.length ? `<div class="section-label">Planned today</div><div class="pill-group" style="margin-bottom:12px;">${planned.map(k => btn(k, true)).join('')}</div>` : ''}
+    <div class="section-label">Other</div><div class="pill-group">${others.map(k => btn(k)).join('')}</div>`;
+  openModal({ title: 'Log a session', content: c });
+  c.querySelectorAll('[data-qs]').forEach(b => b.addEventListener('click', () => open(b.dataset.qs)));
+}
+
+function quickDiet() {
+  let planned = false;
+  const c = document.createElement('div');
+  c.innerHTML = `
+    <div class="pill-group" style="margin-bottom:12px;">
+      <button class="pill" data-qp="1">Planned</button><button class="pill selected" data-qp="0">Unplanned</button>
+    </div>
+    <div class="section-label">Drinks</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;">${['light', 'medium', 'heavy'].map(l => {
+      const cfg = CONFIG.drinks.levels[l];
+      return `<button class="tile" data-qd="${l}" style="text-align:center;align-items:center;"><div class="tile-label">${cfg.label}</div><div class="tile-sub">${cfg.points} pts</div></button>`; }).join('')}</div>
+    <div class="section-label">Takeaway</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">${['heavy', 'medium', 'light'].map(tr => {
+      const cfg = CONFIG.takeaway.tiers[tr];
+      return `<button class="tile" data-qt="${tr}" style="text-align:center;align-items:center;"><div class="tile-label">${cfg.label}</div><div class="tile-sub">${cfg.points} pt${cfg.points > 1 ? 's' : ''}</div></button>`; }).join('')}</div>
+    <p class="form-sublabel" style="margin-top:10px;">Named takeaways and desserts are on the Log tab.</p>`;
+  openModal({ title: 'Drinks or takeaway', content: c });
+  c.querySelectorAll('[data-qp]').forEach(b => b.addEventListener('click', () => {
+    planned = b.dataset.qp === '1';
+    c.querySelectorAll('[data-qp]').forEach(x => x.classList.toggle('selected', x === b));
+  }));
+  c.querySelectorAll('[data-qd]').forEach(b => b.addEventListener('click', async () => {
+    _dietPlanned = planned;
+    await setDrinkEntry(todayStr(), b.dataset.qd);
+    closeModal(); showToast(`Drinks (${b.dataset.qd}, ${planned ? 'planned' : 'unplanned'}) logged.`); renderHome();
+  }));
+  c.querySelectorAll('[data-qt]').forEach(b => b.addEventListener('click', async () => {
+    const tier = b.dataset.qt;
+    await addEntry({ date: todayStr(), type: 'takeaway', name: `Takeaway (${tier})`, tier,
+      points: CONFIG.takeaway.tiers[tier].points, planned });
+    closeModal(); showToast(`Takeaway (${tier}, ${planned ? 'planned' : 'unplanned'}) logged.`); renderHome();
+  }));
+}
+
+async function quickKcal() {
+  const today = todayStr();
+  const n = (await getEntriesByDateAndType(today, 'nutrition'))[0];
+  quickNumberModal({ title: "Tonight's calories + protein", fields: [
+      { id: 'cal', label: 'Calories (kcal)', mode: 'numeric', placeholder: '2400', value: n?.calories },
+      { id: 'pro', label: 'Protein (g)', mode: 'numeric', placeholder: '160', value: n?.protein }],
+    onSave: async v => {
+      const cal = parseSteps(v.cal), pro = parseSteps(v.pro);
+      if (cal === null || cal < 300 || cal > 10000) return showToast('Enter calories (kcal).', 'error');
+      if (pro === null || pro > 600) return showToast('Enter protein in grams.', 'error');
+      await putEntry({ id: `nutrition-${today}`, date: today, type: 'nutrition', calories: cal, protein: pro });
+      closeModal(); showToast(`${cal.toLocaleString('en-IE')} kcal, ${pro} g saved.`); renderHome();
+    } });
+}
+
+SCREEN_RENDERERS.home = renderHome;

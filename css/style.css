@@ -1415,3 +1415,67 @@ button.phase-badge:active { opacity: 0.75; }
 .nut-status { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin-top: 10px; }
 .diet-planned { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
   padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--card-border); }
+
+/* ----------------------------------------------------------
+   Home (fits one phone screen)
+   ---------------------------------------------------------- */
+.home-body { display: flex; flex-direction: column; gap: 8px; }
+.home-body .card { margin-bottom: 0; }
+.home-card { padding: 12px 14px; }
+.home-head { display: flex; align-items: center; justify-content: space-between; }
+.home-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-secondary); }
+.home-sessions { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 15px; font-weight: 600; margin: 4px 0 8px; }
+.mini-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.mini-label { font-size: 11px; color: var(--text-secondary); }
+.mini-val { font-size: 14px; font-weight: 600; }
+.mini-val span { font-size: 11px; color: var(--text-secondary); font-weight: 400; }
+.tick-row { display: flex; gap: 8px; margin-top: 10px; }
+.tick { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--card-border); background: var(--bg);
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.tick.on { background: #E8F5EE; border-color: #C3E6D0; color: var(--green); }
+.kpis { display: flex; flex-direction: column; gap: 7px; margin-top: 6px; }
+.kpi-top { display: flex; justify-content: space-between; font-size: 13px; }
+.kpi-label { font-weight: 600; }
+.kpi-val { font-size: 13px; }
+.kpi-bar { height: 6px; border-radius: 3px; background: #ECEEF1; overflow: hidden; margin-top: 3px; }
+.kpi-fill { height: 100%; border-radius: 3px; }
+.kpi-note { font-size: 11px; color: var(--text-secondary); }
+.tone-good { background: var(--dash-good); }
+.tone-warn { background: var(--dash-warn); }
+.tone-bad  { background: var(--dash-bad); }
+.tone-none { background: transparent; }
+.month-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 10px; }
+.month-strip div { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.month-strip span { font-size: 11px; color: var(--text-secondary); font-weight: 600; }
+.month-strip b { font-size: 15px; }
+.month-strip i { font-style: normal; font-size: 10px; color: var(--text-secondary); white-space: nowrap; }
+.countdown { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.countdown b { font-size: 20px; color: var(--text); }
+.quick-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.quick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px;
+  border-radius: 12px; border: 1px solid var(--card-border); background: var(--card-bg); font: inherit; font-size: 10px;
+  font-weight: 600; color: var(--text); cursor: pointer; padding: 4px 2px; }
+.quick span { font-size: 20px; line-height: 1; }
+.quick:active { background: var(--bg); }
+.nmt-flag { background: #FEF3E9; border: 1px solid #F5D5B2; color: #7A3608; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.35; }
+.nmt-why { font-size: 11px; margin-top: 4px; opacity: .85; }
+.wake-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+
+/* Short phones (iPhone SE / 8 / mini): tighter home so it still fits */
+@media (max-height: 760px) {
+  .home-body { gap: 6px; }
+  .home-card { padding: 8px 12px; }
+  .home-sessions { font-size: 14px; margin: 2px 0 4px; }
+  .mini-val { font-size: 13px; }
+  .tick-row { margin-top: 6px; }
+  .tick { min-height: 32px; font-size: 12px; }
+  .kpis { gap: 3px; margin-top: 2px; }
+  .kpi-top, .kpi-val { font-size: 12px; }
+  .kpi-bar { height: 5px; margin-top: 2px; }
+  .month-strip { padding: 6px 8px; }
+  .month-strip b { font-size: 14px; }
+  .countdown b { font-size: 17px; }
+  .quick { min-height: 48px; }
+  .quick span { font-size: 18px; }
+  .nmt-flag { padding: 7px 10px; font-size: 12px; }
+}

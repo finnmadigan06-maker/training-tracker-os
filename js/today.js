@@ -73,6 +73,7 @@ async function renderToday({ keepTyped = true } = {}) {
     attachTodayHandlers();
     attachPlanCardHandlers(body, () => renderToday());
     restoreInputs(body, typed);
+    refreshHomeIfVisible();   /* a popup opened from Home logs through here */
 
   } catch (err) {
     body.innerHTML = `<div class="card"><p class="text-secondary">Error: ${err.message}</p></div>`;

@@ -224,7 +224,7 @@ openDB()
     /* Save each finished week's phase so it keeps the score it earned */
     const locked = await lockWeekPhases().catch(err => { console.warn('Phase lock skipped:', err); return 0; });
     if (locked) console.log(`Saved the phase for ${locked} finished week${locked > 1 ? 's' : ''}.`);
-    showScreen('today');
+    showScreen('home');
     return offerMatchDefaultsUpdate()
       .catch(err => console.warn('Match defaults update skipped:', err));
   })
