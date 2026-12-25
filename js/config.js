@@ -72,6 +72,7 @@ const DEFAULT_CONFIG = {
     saunaTargetMin:  45,   /* full score threshold */
     coldTargetSessions: 3,
     stretchTargetMin: 45,
+    saunaTickMin:    10,   /* one tap on Home's Sauna tick logs this */
   },
 
   takeaway: {

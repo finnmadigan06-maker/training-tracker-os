@@ -225,13 +225,13 @@ function attachHomeHandlers(body) {
       || { id: `recovery-${today}`, date: today, type: 'recovery', saunaMin: 0, coldSessions: 0, stretchMin: 0 };
     if (b.dataset.tick === 'sauna') {
       if (existing.saunaMin > 0) return showToast('Sauna already logged. Change minutes on the Log tab.');
-      existing.saunaMin = 15;
+      existing.saunaMin = CONFIG.recovery.saunaTickMin;
     } else {
       if (existing.coldSessions > 0) return showToast('Ice bath already logged. Add more on the Log tab.');
       existing.coldSessions = 1;
     }
     await putEntry(existing);
-    showToast(b.dataset.tick === 'sauna' ? 'Sauna logged (15 min).' : 'Ice bath logged.');
+    showToast(b.dataset.tick === 'sauna' ? `Sauna logged (${CONFIG.recovery.saunaTickMin} min).` : 'Ice bath logged.');
     renderHome();
   }));
 

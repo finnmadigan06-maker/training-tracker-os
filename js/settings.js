@@ -248,7 +248,8 @@ function buildRecoveryCard() {
     <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Minutes or sessions required to earn full score for each component.</div>
     ${sRow('Sauna', 'min for full score', 'recovery.saunaTargetMin', r.saunaTargetMin, 5, 180)}
     ${sRow('Cold water', 'sessions for full score', 'recovery.coldTargetSessions', r.coldTargetSessions, 1, 10)}
-    ${sRow('Stretch / mobility', 'min for full score', 'recovery.stretchTargetMin', r.stretchTargetMin, 5, 180, true)}`);
+    ${sRow('Stretch / mobility', 'min for full score', 'recovery.stretchTargetMin', r.stretchTargetMin, 5, 180)}
+    ${sRow('Sauna tick on Home', 'min logged by one tap', 'recovery.saunaTickMin', r.saunaTickMin, 1, 60, true)}`);
 }
 
 function buildTakeawayCard() {
