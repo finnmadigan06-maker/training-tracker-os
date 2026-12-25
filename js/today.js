@@ -318,6 +318,7 @@ const ACTIVITIES = [
   { key: 'run',              emoji: '🏃', label: 'Run'               },
   { key: 'conditioning',     emoji: '💪', label: 'Conditioning'      },
   { key: 'gymCardio',        emoji: '🚴', label: 'Gym cardio'        },
+  { key: 'wallBall',         emoji: '🧱', label: 'Wall ball'         },
 ];
 
 function buildActivitiesSection() {
@@ -796,6 +797,7 @@ function openActivityModal(key, existing) {
     case 'run':         openRunModal(existing);         break;
     case 'conditioning':openConditioningModal(existing);break;
     case 'gymCardio':   openGymCardioModal(existing);   break;
+    case 'wallBall':    openWallBallModal(existing);    break;
   }
 }
 
@@ -929,6 +931,14 @@ function openConditioningModal(existing) {
   openSessionModal({ title: 'Conditioning', existing, saveLabel: 'Log conditioning',
     preset:  () => ({ minutes: null, rpe: act.rpe }),
     toEntry: () => ({ subtype: 'conditioning', label: 'Conditioning', category: 'cardio' }) });
+}
+
+/* Wall ball: skill work, minutes and RPE pre-filled */
+function openWallBallModal(existing) {
+  const act = CONFIG.activities.wallBall;
+  openSessionModal({ title: 'Wall ball', existing, saveLabel: 'Log wall ball',
+    preset:  () => ({ minutes: act.minutes, rpe: act.rpe }),
+    toEntry: () => ({ subtype: 'wallBall', label: 'Wall ball', category: 'skill' }) });
 }
 
 /* Gym cardio */

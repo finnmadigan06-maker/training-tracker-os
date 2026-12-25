@@ -31,6 +31,7 @@ const SESSION_TYPES = {
   gymCardio:     { label: 'Gym cardio', count: isSub('gymCardio') },
   padel:         { label: 'Padel/Tennis', count: isSub('padel') },
   golf:          { label: 'Golf',       count: isSub('golf') },
+  wallBall:      { label: 'Wall ball',  count: isSub('wallBall') },
   sauna:         { label: 'Sauna',      count: e => e.type === 'recovery' && e.saunaMin > 0 ? 1 : 0 },
   cold:          { label: 'Cold water', count: e => e.type === 'recovery' ? (e.coldSessions || 0) : 0 },
   stretch:       { label: 'Stretching', count: e => e.type === 'recovery' && e.stretchMin > 0 ? 1 : 0 },

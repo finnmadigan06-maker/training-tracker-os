@@ -99,6 +99,8 @@ function benchRowHtml(mondayStr) {
     </div>` : '';
 
   const c = CONFIG.weeklyChecks.bench;
+  const kgs = weeksWith('benchKg').filter(m => m <= mondayStr).map(m => weeks[m].benchKg);
+  const bestKg = kgs.length ? Math.max(...kgs) : null;
   return `
     <div class="wc-row">
       <div class="wc-head">
@@ -115,6 +117,11 @@ function benchRowHtml(mondayStr) {
         </div>
       </div>
       ${chip ? `<div class="wc-chips">${chip}</div>` : ''}
+      <div class="goal-stats wc-stats">
+        <div><b class="mono">${bestKg !== null ? `${fmt1(bestKg)} kg` : '--'}</b><span>Best top set</span></div>
+        <div><b class="mono">${fmt1(c.goal)} kg</b><span>Goal</span></div>
+        <div><b class="mono">${bestKg === null ? '--' : bestKg >= c.goal ? 'Done' : `${fmt1(round1(c.goal - bestKg))} kg`}</b><span>${bestKg !== null && bestKg >= c.goal ? 'Goal hit' : 'To go'}</span></div>
+      </div>
       ${list}
     </div>`;
 }
@@ -128,6 +135,9 @@ function broncoRowHtml(mondayStr) {
   const loggedBest = logged.length ? Math.min(...logged.map(m => weeks[m].broncoSec)) : null;
   const best   = loggedBest !== null && loggedBest < c.priorBest ? loggedBest : c.priorBest;
   const toGo   = best - c.goal;
+  /* Season 1 counts only times logged since the season started */
+  const seasonStart = '2027-01-04';
+  const seasonBeaten = logged.some(m => m >= weekStartStr(seasonStart) && weeks[m].broncoSec < c.seasonTarget);
 
   let chip = '';
   if (typeof rec.broncoSec === 'number') {
@@ -158,8 +168,8 @@ function broncoRowHtml(mondayStr) {
       ${chip ? `<div class="wc-chips">${chip}</div>` : ''}
       <div class="goal-stats wc-stats">
         <div><b class="mono">${fmtMmss(best)}</b><span>Best</span></div>
-        <div><b class="mono">${fmtMmss(c.goal)}</b><span>Goal</span></div>
-        <div><b class="mono">${toGo > 0 ? `${toGo}s` : 'Done'}</b><span>${toGo > 0 ? 'To go' : 'Goal hit'}</span></div>
+        <div><b class="mono">${seasonBeaten ? '✓' : `&lt; ${fmtMmss(c.seasonTarget)}`}</b><span>${seasonBeaten ? `Season 1 done (beat ${fmtMmss(c.seasonTarget)})` : 'Season 1 target'}</span></div>
+        <div><b class="mono">${fmtMmss(c.goal)}</b><span>${toGo > 0 ? `Goal, ${toGo}s to go` : 'Goal hit'}</span></div>
       </div>
     </div>`;
 }

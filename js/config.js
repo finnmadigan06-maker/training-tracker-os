@@ -61,6 +61,11 @@ const DEFAULT_CONFIG = {
       machines: ['Stairmaster', 'Treadmill incline walk', 'Bike', 'Rower', 'Cross trainer', 'Other'],
       rpe: { easy: 4, moderate: 6, hard: 8 },
     },
+    wallBall: {
+      label: 'Wall ball', emoji: '🧱',   /* skill work: not cardio */
+      minutes: 15,
+      rpe: 4,
+    },
   },
 
   recovery: {
@@ -136,8 +141,8 @@ const DEFAULT_CONFIG = {
       { phase: 'baseline', start: '2026-10-24' },
       { phase: 'cut',      start: '2026-11-09' },
       { phase: 'hold',     start: '2026-12-20' },
-      { phase: 'cut',      start: '2027-01-11' },
-      { phase: 'reverse',  start: '2027-02-22' },
+      { phase: 'cut',      start: '2027-01-04' },
+      { phase: 'reverse',  start: '2027-03-01' },
       { phase: 'season',   start: '2027-03-15' },
     ],
   },
@@ -150,9 +155,11 @@ const DEFAULT_CONFIG = {
   },
 
   weeklyChecks: {
-    bench:  { green: 96, amber: 91.5 },          /* e1RM kg: green at or above, amber at or above */
+    bench:  { green: 105, amber: 100,            /* e1RM kg: green at or above, amber at or above */
+              goal: 110 },                       /* top set kg */
     bronco: { green: 300, amber: 308,            /* seconds: green under, amber up to and including */
-              priorBest: 296, goal: 270 },       /* 4:56 best before the app, 4:30 goal */
+              priorBest: 296, goal: 270,         /* 4:56 best before the app, 4:30 long-term goal */
+              seasonTarget: 296 },               /* Season 1: beat 4:56 */
   },
 
   sleep: {
@@ -188,8 +195,8 @@ function loadConfig() {
   try {
     const stored = localStorage.getItem('tt_config');
     if (!stored) return deepClone(DEFAULT_CONFIG);
-    return migrateBodyWeightSettings(
-      migrateMatchSettings(deepMerge(deepClone(DEFAULT_CONFIG), JSON.parse(stored))));
+    return migrateLifeOsV1(migrateBodyWeightSettings(
+      migrateMatchSettings(deepMerge(deepClone(DEFAULT_CONFIG), JSON.parse(stored)))));
   } catch {
     return deepClone(DEFAULT_CONFIG);
   }
@@ -221,6 +228,24 @@ function migrateMatchSettings(cfg) {
   });
   localStorage.setItem('tt_config', JSON.stringify(cfg));
   localStorage.setItem('tt_cfg_match_v2', '1');
+  return cfg;
+}
+
+/* One-time (Life OS v1, Dec 2026): Cut 2 from Jan 4, Reverse from Mar 1,
+   bench bands 105 / 100. Only values still on the old defaults change.
+   The flag lives in the settings themselves, so it syncs to every device. */
+function migrateLifeOsV1(cfg) {
+  cfg.migrations = cfg.migrations || {};
+  if (cfg.migrations.lifeOsV1) return cfg;
+  cfg.phases.schedule.forEach(p => {
+    if (p.phase === 'cut'     && p.start === '2027-01-11') p.start = '2027-01-04';
+    if (p.phase === 'reverse' && p.start === '2027-02-22') p.start = '2027-03-01';
+  });
+  const b = cfg.weeklyChecks.bench;
+  if (b.green === 96)   b.green = 105;
+  if (b.amber === 91.5) b.amber = 100;
+  cfg.migrations.lifeOsV1 = true;
+  localStorage.setItem('tt_config', JSON.stringify(cfg));
   return cfg;
 }
 

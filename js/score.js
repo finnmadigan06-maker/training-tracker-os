@@ -783,7 +783,10 @@ function runScoringChecks() {
     okStr('Phase 24 Oct 2026',     schedulePhaseFor('2026-10-24'), 'baseline');
     okStr('Phase 8 Nov 2026',      schedulePhaseFor('2026-11-08'), 'baseline');
     okStr('Phase 9 Nov 2026',      schedulePhaseFor('2026-11-09'), 'cut');
-    okStr('Phase 10 Jan 2027',     schedulePhaseFor('2027-01-10'), 'hold');
+    okStr('Phase 3 Jan 2027',      schedulePhaseFor('2027-01-03'), 'hold');
+    okStr('Phase 4 Jan 2027',      schedulePhaseFor('2027-01-04'), 'cut');
+    okStr('Phase 28 Feb 2027',     schedulePhaseFor('2027-02-28'), 'cut');
+    okStr('Phase 1 Mar 2027',      schedulePhaseFor('2027-03-01'), 'reverse');
     okStr('Phase 14 Mar 2027',     schedulePhaseFor('2027-03-14'), 'reverse');
     okStr('Phase 15 Mar 2027',     schedulePhaseFor('2027-03-15'), 'season');
   }
@@ -793,10 +796,11 @@ function runScoringChecks() {
   ok('e1RM 85 x 3',   estimated1RM(85, 3),   93.5);
   ok('e1RM 82.5 x 3', estimated1RM(82.5, 3), 90.75);
   if (JSON.stringify(CONFIG.weeklyChecks) === JSON.stringify(DEFAULT_CONFIG.weeklyChecks)) {
-    okStr('Bench 87.5 x 3 green', benchBand(estimated1RM(87.5, 3)), 'good');
-    okStr('Bench 87.5 x 2 amber', benchBand(estimated1RM(87.5, 2)), 'warn');
-    okStr('Bench 85 x 3 amber',   benchBand(estimated1RM(85, 3)),   'warn');
-    okStr('Bench 82.5 x 3 red',   benchBand(estimated1RM(82.5, 3)), 'bad');
+    okStr('Bench 107.5 x 1 green', benchBand(estimated1RM(107.5, 1)), 'good');   /* 111.1 */
+    okStr('Bench 100 x 2 green',   benchBand(estimated1RM(100, 2)),   'good');   /* 106.7 */
+    okStr('Bench 97.5 x 2 amber',  benchBand(estimated1RM(97.5, 2)),  'warn');   /* 104.0 */
+    okStr('Bench 95 x 2 amber',    benchBand(estimated1RM(95, 2)),    'warn');   /* 101.3 */
+    okStr('Bench 92.5 x 2 red',    benchBand(estimated1RM(92.5, 2)),  'bad');    /*  98.7 */
     okStr('Bronco 4:59 green',    broncoBand(299), 'good');
     okStr('Bronco 5:00 amber',    broncoBand(300), 'warn');
     okStr('Bronco 5:08 amber',    broncoBand(308), 'warn');

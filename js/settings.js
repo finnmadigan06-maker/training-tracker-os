@@ -142,11 +142,13 @@ function buildWeeklyChecksSettingsCard() {
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:4px 0 2px;">Bench e1RM (kg x (1 + reps / 30))</div>
     ${sRow('Green from', 'kg e1RM', 'weeklyChecks.bench.green', b.green, 1, 400, false, '', 0.5)}
     ${sRow('Amber from', 'kg e1RM (below = red)', 'weeklyChecks.bench.amber', b.amber, 1, 400, false, '', 0.5)}
+    ${sRow('Goal', 'kg top set', 'weeklyChecks.bench.goal', b.goal, 1, 400, false, '', 0.5)}
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">Bronco (seconds)</div>
     ${sRow('Green under', `seconds (${fmtMmss(r.green)})`, 'weeklyChecks.bronco.green', r.green, 60, 900)}
     ${sRow('Amber up to', `seconds (${fmtMmss(r.amber)}, slower = red)`, 'weeklyChecks.bronco.amber', r.amber, 60, 900)}
     ${sRow('Best before the app', `seconds (${fmtMmss(r.priorBest)})`, 'weeklyChecks.bronco.priorBest', r.priorBest, 60, 900)}
-    ${sRow('Goal', `seconds (${fmtMmss(r.goal)})`, 'weeklyChecks.bronco.goal', r.goal, 60, 900, true)}`);
+    ${sRow('Season 1 target', `beat this, seconds (${fmtMmss(r.seasonTarget)})`, 'weeklyChecks.bronco.seasonTarget', r.seasonTarget, 60, 900)}
+    ${sRow('Long-term goal', `seconds (${fmtMmss(r.goal)})`, 'weeklyChecks.bronco.goal', r.goal, 60, 900, true)}`);
 }
 
 function buildMonsterSettingsCard() {
@@ -196,6 +198,9 @@ function buildActivitiesCard() {
     ${sRow('Gym cardio Easy', 'RPE', 'activities.gymCardio.rpe.easy', a.gymCardio.rpe.easy, 1, 10)}
     ${sRow('Gym cardio Moderate', 'RPE', 'activities.gymCardio.rpe.moderate', a.gymCardio.rpe.moderate, 1, 10)}
     ${sRow('Gym cardio Hard', 'RPE', 'activities.gymCardio.rpe.hard', a.gymCardio.rpe.hard, 1, 10)}
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">Wall ball (skill)</div>
+    ${sRow('Wall ball', 'minutes', 'activities.wallBall.minutes', a.wallBall.minutes, 5, 120)}
+    ${sRow('Wall ball', 'RPE', 'activities.wallBall.rpe', a.wallBall.rpe, 1, 10)}
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">Run pace thresholds (sec/km)</div>
     ${sRow('Fast pace (RPE 8)', 'sec/km', 'activities.run.paceThresholds.fast', a.run.paceThresholds.fast, 60, 600, false, 'Under this = RPE 8 (285 = 4:45/km)')}
     ${sRow('Medium pace (RPE 7)', 'sec/km', 'activities.run.paceThresholds.medium', a.run.paceThresholds.medium, 60, 600, true, 'Under this = RPE 7 (330 = 5:30/km)')}`);

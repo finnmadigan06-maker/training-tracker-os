@@ -591,11 +591,23 @@ function cloudShowLogin() {
   });
 }
 
+/* Settings the app rewrote while loading (one-time fixes run on this
+   device's possibly out-of-date copy) must not overwrite newer settings
+   in the cloud. Drop them before the first sync; they re-run on the fresh
+   copy afterwards. Changes left from an earlier session are kept. */
+const _outboxStateAtLoad = new Set(Object.keys(cloudLoadOutbox().state));
+function cloudDropLoadNoise() {
+  const o = cloudLoadOutbox();
+  Object.keys(o.state).forEach(k => { if (!_outboxStateAtLoad.has(k)) delete o.state[k]; });
+  cloudSaveOutbox(o);
+}
+
 /* ----------------------------------------------------------
    Start-up: called by app.js before the first screen shows
    ---------------------------------------------------------- */
 async function cloudStart() {
   if (!cloudSignedIn()) await cloudShowLogin();
+  cloudDropLoadNoise();
 
   const adopted = localStorage.getItem(CLOUD_ADOPTED_KEY);
   if (!adopted) {

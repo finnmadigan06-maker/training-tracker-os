@@ -194,10 +194,30 @@ async function offerMatchDefaultsUpdate() {
 }
 
 /* ----------------------------------------------------------
+   One-time: add the "Wall ball 2+ a week" goal. The flag lives in
+   the (synced) settings, so deleting the goal keeps it deleted.
+   ---------------------------------------------------------- */
+function ensureWallBallGoal() {
+  CONFIG.migrations = CONFIG.migrations || {};
+  if (CONFIG.migrations.wallBallGoal) return;
+  const goals = loadGoals();
+  if (!goals.some(g => g.id === 'goal-wallball')) {
+    saveGoals([...goals, {
+      id: 'goal-wallball', name: 'Wall ball 2+ a week', kind: 'weekly',
+      metric: { key: 'sessions', sessionTypes: ['wallBall'] },
+      target: 2, start: '2026-12-28',
+    }]);
+  }
+  CONFIG.migrations.wallBallGoal = true;
+  saveConfig();
+}
+
+/* ----------------------------------------------------------
    Init: open DB, sign in and sync with the cloud, then show Today
    ---------------------------------------------------------- */
 openDB()
   .then(() => cloudStart())
+  .then(() => ensureWallBallGoal())
   .then(() => migrateWeeklySteps())
   .then(async n => {
     if (n) console.log(`Migrated ${n} weekly steps entr${n > 1 ? 'ies' : 'y'} to daily.`);

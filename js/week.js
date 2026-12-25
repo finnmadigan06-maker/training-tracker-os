@@ -507,7 +507,7 @@ function buildDailyChart(data, prevData) {
    ---------------------------------------------------------- */
 function buildCategoryChart(data) {
   const cats = {
-    football: 0, hurling: 0, gym: 0, cardio: 0, other: 0,
+    football: 0, hurling: 0, gym: 0, cardio: 0, skill: 0, other: 0,
   };
   data.allEntries.filter(e => e.type === 'training').forEach(e => {
     const c = e.category || 'other';
@@ -521,6 +521,7 @@ function buildCategoryChart(data) {
     { label: 'Hurling',          val: round1(cats.hurling),  col: '#B4520F' },
     { label: 'Cardio',           val: round1(cats.cardio),   col: '#7C3AED' },
     { label: 'Golf / Padel / Tennis', val: round1(cats.other), col: '#0891B2' },
+    { label: 'Wall ball',        val: round1(cats.skill),    col: '#65A30D' },
     { label: 'Steps',            val: round1(stepsLoad),     col: '#059669' },
   ].filter(r => r.val > 0);
 
