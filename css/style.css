@@ -1479,3 +1479,43 @@ button.phase-badge:active { opacity: 0.75; }
   .quick span { font-size: 18px; }
   .nmt-flag { padding: 7px 10px; font-size: 12px; }
 }
+
+/* ----------------------------------------------------------
+   Body / Training pages and charts
+   ---------------------------------------------------------- */
+.header-left { display: flex; align-items: center; gap: 4px; }
+.header-back { margin-left: -8px; }
+.kpi-link { cursor: pointer; }
+.kpi-chev { color: var(--text-secondary); font-weight: 400; }
+.month-strip { cursor: pointer; }
+.big-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.big-stats.four { grid-template-columns: repeat(2, 1fr); }
+.big-stat { display: flex; flex-direction: column; background: var(--bg); border-radius: 12px; padding: 10px; min-width: 0; }
+.big-stat b { font-size: 26px; line-height: 1.1; }
+.big-stat span { font-size: 12px; font-weight: 600; margin-top: 2px; }
+.big-stat i { font-style: normal; font-size: 11px; color: var(--text-secondary); }
+.body-meta { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin-top: 10px; }
+.body-meta a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.range-pills { margin-bottom: 8px; }
+.chart-wrap { position: relative; }
+.chart-legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend i { display: inline-block; width: 10px; height: 10px; }
+.chart-box { position: relative; touch-action: pan-y; }
+.chart-svg { width: 100%; height: auto; display: block; }
+.chart-tip { position: absolute; top: 0; transform: translateX(-50%); background: #15181E; color: #fff; font-size: 12px;
+  line-height: 1.35; padding: 6px 8px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
+.chart-tip.hidden { display: none; }
+.entry-week { margin-bottom: 8px; }
+.entry-week-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--text-secondary);
+  padding: 6px 0; border-bottom: 1px solid var(--card-border); }
+.entry-row { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; padding: 4px 0;
+  border-bottom: 1px solid var(--card-border); width: 100%; }
+.entry-row > span:first-child { width: 82px; flex-shrink: 0; color: var(--text-secondary); }
+.entry-row b { margin-left: auto; }
+.entry-btn { background: none; border: 0; border-bottom: 1px solid var(--card-border); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.entry-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.entry-num { font-size: 12px; white-space: nowrap; }
+.entry-del { color: var(--red); font-size: 18px; }
+.totals-table td, .totals-table th { text-align: right; }
+.totals-table td:first-child, .totals-table th:first-child { text-align: left; }

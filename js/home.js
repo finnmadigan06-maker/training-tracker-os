@@ -78,10 +78,10 @@ function nextCountdown(today) {
 const fmtInt = n => Math.round(n).toLocaleString('en-IE');
 const clamp01 = v => Math.max(0, Math.min(1, v));
 
-function kpiRow({ label, value, frac, tone, note }) {
+function kpiRow({ label, value, frac, tone, note, go }) {
   return `
-    <div class="kpi">
-      <div class="kpi-top"><span class="kpi-label">${label}</span><span class="kpi-val mono">${value}</span></div>
+    <div class="kpi${go ? ' kpi-link' : ''}"${go ? ` data-go="${go}" role="button" tabindex="0"` : ''}>
+      <div class="kpi-top"><span class="kpi-label">${label}${go ? ' <span class="kpi-chev">›</span>' : ''}</span><span class="kpi-val mono">${value}</span></div>
       <div class="kpi-bar"><div class="kpi-fill tone-${tone}" style="width:${Math.round(clamp01(frac) * 100)}%;"></div></div>
       ${note ? `<div class="kpi-note">${note}</div>` : ''}
     </div>`;
@@ -173,18 +173,18 @@ async function renderHome() {
       <div class="card home-card">
         <div class="home-title">This week</div>
         <div class="kpis">
-          ${kpiRow({ label: 'Sessions', value: plan ? `${prog.done} / ${prog.planned}` : 'no plan',
+          ${kpiRow({ go: 'training', label: 'Sessions', value: plan ? `${prog.done} / ${prog.planned}` : 'no plan',
             frac: prog.planned ? prog.done / prog.planned : 0, tone: prog.missed.length ? 'bad' : prog.done ? 'good' : 'none' })}
           ${kpiRow({ label: `${t.wake} wakes`, value: `${wakes} / 5`, frac: wakes / 5, tone: wakeMissed > 0 ? 'warn' : wakes ? 'good' : 'none' })}
           ${kpiRow({ label: 'Emergency fund', value: `€${fmtInt(fund)} / €${fmtInt(t.fundWeekly)}`, frac: fund / t.fundWeekly, tone: fund >= t.fundWeekly ? 'good' : fund ? 'warn' : 'none' })}
-          ${kpiRow({ label: 'Weight', value: wNow === null ? '--' : `${wNow.toFixed(1)}${dW !== null ? ` (${dW > 0 ? '+' : ''}${dW.toFixed(2)})` : ''}`,
+          ${kpiRow({ go: 'body', label: 'Weight', value: wNow === null ? '--' : `${wNow.toFixed(1)}${dW !== null ? ` (${dW > 0 ? '+' : ''}${dW.toFixed(2)})` : ''}`,
             frac: dW === null ? 0 : wTone === 'good' ? 1 : 0.5, tone: wTone })}
           ${kpiRow({ label: 'Fatigued shooting', value: typeof rec7.shooting === 'number' ? `${rec7.shooting} / ${sh.max}` : `-- / ${sh.max}`,
             frac: (rec7.shooting || 0) / sh.max, tone: typeof rec7.shooting !== 'number' ? 'none' : sh.target > 0 ? (rec7.shooting >= sh.target ? 'good' : 'warn') : 'good' })}
         </div>
       </div>
 
-      <div class="card home-card month-strip">
+      <div class="card home-card month-strip" data-go="training" role="button" tabindex="0">
         <div><span>Bronco</span><b class="mono">${bronco ? fmtMmss(bronco) : '--'}</b><i>beat ${fmtMmss(wc.bronco.seasonTarget)}</i></div>
         <div><span>Bench</span><b class="mono">${bench ? fmt1(bench) : '--'}</b><i>/ ${fmt1(wc.bench.goal)} kg</i></div>
         <div><span>Squat</span><b class="mono">${squat ? fmt1(squat) : '--'}</b><i>${wc.squat.goal > 0 ? `/ ${fmt1(wc.squat.goal)} kg` : 'no goal'}</i></div>
@@ -211,7 +211,10 @@ async function renderHome() {
 
 /* Logging from another screen's popup lands back here */
 function refreshHomeIfVisible() {
-  if (!document.getElementById('screen-home')?.classList.contains('hidden')) renderHome();
+  const open = document.querySelector('.screen:not(.hidden)')?.dataset.screen;
+  if (open === 'home') renderHome();
+  else if (open === 'training') renderTraining();
+  else if (open === 'body') renderBody();
 }
 
 /* ----------------------------------------------------------
@@ -219,6 +222,8 @@ function refreshHomeIfVisible() {
    ---------------------------------------------------------- */
 function attachHomeHandlers(body) {
   const today = todayStr();
+
+  body.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => showScreen(el.dataset.go)));
 
   body.querySelectorAll('[data-tick]').forEach(b => b.addEventListener('click', async () => {
     const existing = (await getEntriesByDateAndType(today, 'recovery'))[0]

@@ -187,6 +187,7 @@ const DEFAULT_CONFIG = {
     fundWeekly:    250,       /* euro into the emergency fund a week */
     weightKg:      71,
     weightBy:      '2027-03-01',
+    photosUrl:     '',        /* progress photos album (link only) */
   },
 
   /* Weekly plan: your default week (session type keys, see plan.js) */

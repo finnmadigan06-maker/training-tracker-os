@@ -635,9 +635,8 @@ function cloudRefreshScreen(result) {
   if (_activeModal) return;
   const a = document.activeElement;
   if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT')) return;
-  const active = document.querySelector('.tab.active');
-  if (active) showScreen(active.dataset.screen);
-  else if (!document.querySelector('[data-screen="settings"]')?.classList.contains('hidden')) showScreen('settings');
+  const open = document.querySelector('.screen:not(.hidden)')?.dataset.screen;
+  if (open) showScreen(open);
 }
 
 /* ----------------------------------------------------------

@@ -29,6 +29,10 @@ tabs.forEach(tab => {
   tab.addEventListener('click', () => showScreen(tab.dataset.screen));
 });
 
+/* Body and Training pages: back to Home */
+document.querySelectorAll('[data-back-home]').forEach(b =>
+  b.addEventListener('click', () => showScreen('home')));
+
 /* Settings lives behind the gear in every screen header */
 document.querySelectorAll('[data-open-settings]').forEach(b =>
   b.addEventListener('click', () => showScreen('settings')));

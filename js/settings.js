@@ -115,6 +115,7 @@ function buildTargetsCard() {
     ${head('Body and tests')}
     ${sRow('Weight target', 'kg', 'targets.weightKg', t.weightKg, 40, 200, false, '', 0.1)}
     ${sRowStr('Weight target by', 'date', 'targets.weightBy', t.weightBy, 'date')}
+    ${sRowStr('Progress photos', 'link to your album', 'targets.photosUrl', escapeHtml(t.photosUrl || ''), 'url')}
     ${sRow('Squat goal', 'kg top set (0 = not set)', 'weeklyChecks.squat.goal', c.squat.goal, 0, 500, false, '', 2.5)}
     ${sRow('Shooting test', 'scored out of', 'weeklyChecks.shooting.max', c.shooting.max, 1, 100)}
     ${sRow('Shooting target', 'score (0 = not set)', 'weeklyChecks.shooting.target', c.shooting.target, 0, 100, true)}
@@ -349,8 +350,9 @@ function attachSettingsHandlers() {
 
   /* Time and date settings */
   body.querySelectorAll('.settings-input[data-spath]').forEach(inp => inp.addEventListener('change', () => {
-    if (!inp.value) return;
-    setAtPath(CONFIG, inp.dataset.spath, inp.value);
+    if (!inp.value && inp.type !== 'url') return;
+    if (inp.type === 'url' && inp.value && !/^https:\/\//i.test(inp.value)) return showToast('Use a link starting with https://', 'error');
+    setAtPath(CONFIG, inp.dataset.spath, inp.value.trim());
     saveConfig();
     showToast('Setting saved.');
   }));
