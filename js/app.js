@@ -237,6 +237,16 @@ openDB()
    Service worker registration (HTTPS / localhost only)
    ---------------------------------------------------------- */
 if ('serviceWorker' in navigator) {
+  /* A new version took over: reload once so it shows straight away
+     (not on first install, when there was no old version running) */
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    if (document.querySelector('.modal-overlay')) return;   /* don't interrupt an edit */
+    reloading = true;
+    location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
       .catch(err => console.warn('[SW] Registration failed:', err));
