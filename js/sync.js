@@ -522,8 +522,17 @@ async function cloudFirstSync() {
   const hadLocal = localEntries.length > 0 || !!localState.tt_monsters || !!localState.tt_weeks;
   if (hadLocal) await cloudSnapshotLocal(localEntries, localState);
 
-  /* Changes made before this first sync are covered by the extras check */
-  cloudSaveOutbox({ entries: {}, state: {}, replaceAll: false });
+  /* Entries are only ever queued after signing in, so queued entries (or an
+     import) mean you already acted on this device during an earlier first
+     sync that didn't finish: send them now, no question needed. Settings
+     queued while the app loaded before sign-in are just noise: drop those
+     and let the extras check below decide. */
+  const pending = cloudLoadOutbox();
+  if (pending.replaceAll || Object.keys(pending.entries).length) {
+    if (!(await cloudFlush())) throw new CloudOfflineError('Upload incomplete');
+  } else {
+    cloudSaveOutbox({ entries: {}, state: {}, replaceAll: false });
+  }
 
   const cloud = await cloudFetchAll();
   await cloudApplyLocal(cloud);
