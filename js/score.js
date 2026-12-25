@@ -459,6 +459,7 @@ const MIN_BASELINE_WEEKS = 2;  /* load ratio needs 2+ qualifying weeks in the pr
 
 /* An entry that actually records something (an all-zero recovery row does not) */
 function isRealLog(e) {
+  if (e.type === 'nutrition') return false;   /* calories / protein: not a training log */
   if (e.type === 'recovery') return (e.saunaMin || 0) + (e.coldSessions || 0) + (e.stretchMin || 0) > 0;
   if (e.type === 'steps')    return typeof e.steps === 'number';
   return true;

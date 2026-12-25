@@ -33,7 +33,10 @@ function buildWeeklyChecksCard(mondayStr) {
     <div class="card-title">Weekly checks</div>
     ${waistRowHtml(mondayStr)}
     ${benchRowHtml(mondayStr)}
-    ${broncoRowHtml(mondayStr)}`;
+    ${squatRowHtml(mondayStr)}
+    ${broncoRowHtml(mondayStr)}
+    ${shootingRowHtml(mondayStr)}
+    ${moneyRowHtml(mondayStr)}`;
   return div;
 }
 
@@ -174,6 +177,93 @@ function broncoRowHtml(mondayStr) {
     </div>`;
 }
 
+/* Squat top set: kg x reps, best and goal (no colour bands) */
+function squatRowHtml(mondayStr) {
+  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), c = CONFIG.weeklyChecks.squat;
+  const kgs = weeksWith('squatKg').filter(m => m <= mondayStr).map(m => weeks[m].squatKg);
+  const best = kgs.length ? Math.max(...kgs) : null;
+  const stats = c.goal > 0 ? `
+      <div class="goal-stats wc-stats">
+        <div><b class="mono">${best !== null ? `${fmt1(best)} kg` : '--'}</b><span>Best top set</span></div>
+        <div><b class="mono">${fmt1(c.goal)} kg</b><span>Goal</span></div>
+        <div><b class="mono">${best === null ? '--' : best >= c.goal ? 'Done' : `${fmt1(round1(c.goal - best))} kg`}</b><span>${best !== null && best >= c.goal ? 'Goal hit' : 'To go'}</span></div>
+      </div>` : best !== null ? `<div class="wc-chips"><span class="wc-note">Best top set ${fmt1(best)} kg. Set a goal in Settings.</span></div>` : '';
+  return `
+    <div class="wc-row">
+      <div class="wc-head">
+        <div class="form-label">Squat top set
+          <div class="form-sublabel">kg x reps</div></div>
+        <div class="wc-inputs">
+          <input type="number" step="0.5" min="1" max="500" inputmode="decimal"
+            class="input-field input-field-sm" id="wc-squat-kg" placeholder="kg"
+            value="${rec.squatKg ?? ''}" style="width:72px;">
+          <span class="wc-x">x</span>
+          <input type="number" step="1" min="1" max="30" inputmode="numeric"
+            class="input-field input-field-sm" id="wc-squat-reps" placeholder="reps"
+            value="${rec.squatReps ?? ''}" style="width:60px;">
+        </div>
+      </div>
+      ${stats}
+    </div>`;
+}
+
+/* Fatigued shooting test (Saturday): score out of the max in Settings */
+function shootingRowHtml(mondayStr) {
+  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), c = CONFIG.weeklyChecks.shooting;
+  const before = weeksWith('shooting').filter(m => m < mondayStr);
+  const prev = before[before.length - 1];
+  let chip = '';
+  if (typeof rec.shooting === 'number' && prev) {
+    const diff = rec.shooting - weeks[prev].shooting;
+    chip = `<span class="chip chip-${diff > 0 ? 'good' : diff < 0 ? 'bad' : 'none'}">${diff > 0 ? '▲' : diff < 0 ? '▼' : '='} ${Math.abs(diff)} vs w/c ${fmtWeekOf(prev)}</span>`;
+  }
+  return `
+    <div class="wc-row">
+      <div class="wc-head">
+        <div class="form-label">Fatigued shooting
+          <div class="form-sublabel">Saturday's test, out of ${c.max}${c.target > 0 ? `. Target ${c.target}` : ''}</div></div>
+        <div class="wc-inputs">
+          <input type="number" step="1" min="0" max="${c.max}" inputmode="numeric"
+            class="input-field input-field-sm" id="wc-shooting" placeholder="/ ${c.max}"
+            value="${rec.shooting ?? ''}" style="width:72px;">
+        </div>
+      </div>
+      ${chip ? `<div class="wc-chips">${chip}</div>` : ''}
+    </div>`;
+}
+
+/* Money this week: emergency fund (target in Settings) and side income */
+function moneyRowHtml(mondayStr) {
+  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), t = CONFIG.targets.fundWeekly;
+  const total = Object.values(weeks).reduce((s, w) => s + (w.fundSaved || 0), 0);
+  const hit = typeof rec.fundSaved === 'number' && rec.fundSaved >= t;
+  return `
+    <div class="wc-row">
+      <div class="wc-head">
+        <div class="form-label">Emergency fund
+          <div class="form-sublabel">€ saved this week. Target €${t}</div></div>
+        <div class="wc-inputs">
+          <input type="number" step="1" min="0" max="100000" inputmode="decimal"
+            class="input-field input-field-sm" id="wc-fund" placeholder="€"
+            value="${rec.fundSaved ?? ''}" style="width:80px;">
+        </div>
+      </div>
+      <div class="wc-head" style="margin-top:8px;">
+        <div class="form-label">Side income
+          <div class="form-sublabel">€ earned this week</div></div>
+        <div class="wc-inputs">
+          <input type="number" step="1" min="0" max="100000" inputmode="decimal"
+            class="input-field input-field-sm" id="wc-income" placeholder="€"
+            value="${rec.sideIncome ?? ''}" style="width:80px;">
+        </div>
+      </div>
+      <div class="wc-chips">
+        ${typeof rec.fundSaved === 'number' ? `<span class="chip chip-${hit ? 'good' : 'warn'}">● €${fmt1(rec.fundSaved)} / €${t}</span>` : ''}
+        <span class="wc-note">Fund total €${fmt1(total)}</span>
+      </div>
+    </div>`;
+}
+
 /* ----------------------------------------------------------
    Handlers: each field saves on change (blur or Enter).
    Only this card is redrawn, so the field you move to keeps focus.
@@ -215,6 +305,29 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
   };
   card.querySelector('#wc-bench-kg').addEventListener('change', saveBench);
   card.querySelector('#wc-bench-reps').addEventListener('change', saveBench);
+
+  const saveSquat = () => {
+    const kg = num('#wc-squat-kg'), reps = num('#wc-squat-reps');
+    if (kg !== null && (isNaN(kg) || kg <= 0 || kg > 500)) return showToast('Enter the squat weight in kg.', 'error');
+    if (reps !== null && (isNaN(reps) || reps < 1 || reps > 30 || reps % 1)) return showToast('Enter reps as a whole number.', 'error');
+    save({ squatKg: kg, squatReps: reps }, kg === null && reps === null ? 'Squat cleared.' : 'Squat saved.');
+  };
+  card.querySelector('#wc-squat-kg').addEventListener('change', saveSquat);
+  card.querySelector('#wc-squat-reps').addEventListener('change', saveSquat);
+
+  card.querySelector('#wc-shooting').addEventListener('change', () => {
+    const v = num('#wc-shooting'), max = CONFIG.weeklyChecks.shooting.max;
+    if (v !== null && (isNaN(v) || v < 0 || v > max)) return showToast(`Enter a score from 0 to ${max}.`, 'error');
+    save({ shooting: v }, v === null ? 'Shooting cleared.' : 'Shooting score saved.');
+  });
+
+  const money = (id, field, label) => card.querySelector(id).addEventListener('change', () => {
+    const v = num(id);
+    if (v !== null && (isNaN(v) || v < 0)) return showToast('Enter an amount in euro.', 'error');
+    save({ [field]: v === null ? null : Math.round(v * 100) / 100 }, v === null ? `${label} cleared.` : `${label} saved.`);
+  });
+  money('#wc-fund', 'fundSaved', 'Emergency fund');
+  money('#wc-income', 'sideIncome', 'Side income');
 
   card.querySelector('#wc-bronco').addEventListener('change', e => {
     const raw = e.target.value.trim();

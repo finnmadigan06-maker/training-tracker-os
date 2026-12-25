@@ -18,6 +18,7 @@ function renderSettings() {
   frag.appendChild(buildDataCard());
   frag.appendChild(buildPhaseCard());
   frag.appendChild(buildDefaultWeekCard());
+  frag.appendChild(buildTargetsCard());
   frag.appendChild(buildGymCard());
   frag.appendChild(buildActivitiesCard());
   frag.appendChild(buildRecoveryCard());
@@ -84,6 +85,40 @@ function buildAccountCard() {
     </div>`);
   div.id = 'account-card';
   return div;
+}
+
+/* Targets: numbers use sRow; times and dates use a text row */
+function sRowStr(label, sub, path, value, type, last = false) {
+  return `
+    <div class="settings-row" style="border-bottom:${last ? 'none' : '1px solid var(--card-border)'};">
+      <div><div class="settings-row-label">${label}</div><div class="settings-row-sub">${sub}</div></div>
+      <input type="${type}" class="settings-input" data-spath="${path}" value="${value}" style="width:auto;min-width:96px;">
+    </div>`;
+}
+
+function buildTargetsCard() {
+  const t = CONFIG.targets, c = CONFIG.weeklyChecks;
+  const head = txt => `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">${txt}</div>`;
+  return card('Targets', `
+    ${head('Food')}
+    ${sRow('Calories', 'kcal, average day', 'targets.caloriesBase', t.caloriesBase, 1000, 6000, false, '', 10)}
+    ${sRow('Calories, hard day', 'kcal', 'targets.caloriesHard', t.caloriesHard, 1000, 6000, false, '', 10)}
+    ${sRow('Calories, light day', 'kcal', 'targets.caloriesLight', t.caloriesLight, 1000, 6000, false, '', 10)}
+    ${sRow('Protein', 'g a day', 'targets.protein', t.protein, 20, 400)}
+    ${head('Daily')}
+    ${sRow('Steps', 'a day', 'targets.steps', t.steps, 1000, 50000, false, '', 500)}
+    ${sRowStr('Wake', 'weekdays', 'targets.wake', t.wake, 'time')}
+    ${sRow('Wake grace', 'minutes after the wake target that still count', 'targets.wakeGraceMin', t.wakeGraceMin, 0, 60)}
+    ${sRowStr('Phone away', 'every night', 'targets.phoneAway', t.phoneAway, 'time')}
+    ${head('Weekly')}
+    ${sRow('Emergency fund', '€ a week', 'targets.fundWeekly', t.fundWeekly, 0, 10000, false, '', 5)}
+    ${head('Body and tests')}
+    ${sRow('Weight target', 'kg', 'targets.weightKg', t.weightKg, 40, 200, false, '', 0.1)}
+    ${sRowStr('Weight target by', 'date', 'targets.weightBy', t.weightBy, 'date')}
+    ${sRow('Squat goal', 'kg top set (0 = not set)', 'weeklyChecks.squat.goal', c.squat.goal, 0, 500, false, '', 2.5)}
+    ${sRow('Shooting test', 'scored out of', 'weeklyChecks.shooting.max', c.shooting.max, 1, 100)}
+    ${sRow('Shooting target', 'score (0 = not set)', 'weeklyChecks.shooting.target', c.shooting.target, 0, 100, true)}
+    <div class="form-sublabel" style="margin-top:8px;">Bench, Bronco and Monster targets are in their own sections.</div>`);
 }
 
 /* Phase schedule: each phase runs from its start until the next one starts */
@@ -310,6 +345,14 @@ function attachSettingsHandlers() {
     inp.addEventListener('change', () => handleConfigChange(inp));
     inp.addEventListener('input',  () => handleConfigChange(inp, true));
   });
+
+  /* Time and date settings */
+  body.querySelectorAll('.settings-input[data-spath]').forEach(inp => inp.addEventListener('change', () => {
+    if (!inp.value) return;
+    setAtPath(CONFIG, inp.dataset.spath, inp.value);
+    saveConfig();
+    showToast('Setting saved.');
+  }));
 
   /* Export */
   body.querySelector('#s-export')?.addEventListener('click', async () => {

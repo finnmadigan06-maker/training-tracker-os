@@ -40,6 +40,8 @@ async function renderToday({ keepTyped = true } = {}) {
     const drink     = todayEntries.find(e => e.type === 'drink') || null;
     const weights   = todayEntries.filter(e => e.type === 'bodyweight');
     const steps     = todayEntries.find(e => e.type === 'steps' && typeof e.steps === 'number') || null;
+    const nutrition = todayEntries.find(e => e.type === 'nutrition') || null;
+    const dayType   = planDay(getPlan(weekStartStr(_selectedDate)), _selectedDate, todayEntries).dayType;
 
     /* Active goals strip (always as of the real today) */
     const goals = loadGoals();
@@ -60,6 +62,7 @@ async function renderToday({ keepTyped = true } = {}) {
     frag.appendChild(buildDietSection(takeaways, desserts, drink));
     frag.appendChild(buildMonsterTodayCard(_selectedDate));
     frag.appendChild(buildStepsSection(steps));
+    frag.appendChild(buildNutritionSection(nutrition, dayType));
     frag.appendChild(buildBodyweightSection(weights));
     frag.appendChild(buildLoggedSection(todayEntries));
 
@@ -128,12 +131,22 @@ function attachTodayHandlers() {
     btn.addEventListener('click', async () => {
       await addEntry({ date: _selectedDate, type: 'takeaway',
         name: btn.dataset.name, tier: btn.dataset.tier,
-        points: CONFIG.takeaway.tiers[btn.dataset.tier].points });
-      showToast(`${btn.dataset.name} logged.`);
+        points: CONFIG.takeaway.tiers[btn.dataset.tier].points, planned: _dietPlanned });
+      showToast(`${btn.dataset.name} logged (${_dietPlanned ? 'planned' : 'unplanned'}).`);
       renderToday();
     }));
 
   body.querySelector('#btn-takeaway-other')?.addEventListener('click', openTakeawayOtherModal);
+
+  body.querySelectorAll('[data-diet-planned]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      _dietPlanned = btn.dataset.dietPlanned === '1';
+      body.querySelectorAll('[data-diet-planned]').forEach(b => b.classList.toggle('selected', b === btn));
+    }));
+
+  body.querySelector('#nutrition-save')?.addEventListener('click', saveNutrition);
+  body.querySelectorAll('#cal-input, #protein-input').forEach(inp =>
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') saveNutrition(); }));
 
   body.querySelector('#dessert-plus')?.addEventListener('click', async () => {
     await addEntry({ date: _selectedDate, type: 'dessert', points: 1 });
@@ -419,6 +432,13 @@ function buildDietSection(takeaways, desserts, drink) {
   div.className = 'card';
   div.innerHTML = `
     <div class="card-title">Diet</div>
+    <div class="diet-planned">
+      <span class="form-sublabel">Next takeaway or drinks night is</span>
+      <div class="pill-group">
+        <button class="pill${_dietPlanned ? ' selected' : ''}" data-diet-planned="1">Planned</button>
+        <button class="pill${_dietPlanned ? '' : ' selected'}" data-diet-planned="0">Unplanned</button>
+      </div>
+    </div>
     <div style="font-size:14px;font-weight:700;margin-bottom:10px;">Takeaway Damage</div>
     ${tierRows}
     <button class="btn btn-ghost btn-sm" id="btn-takeaway-other" style="padding-left:0;margin-bottom:4px;">+ Other</button>
@@ -451,12 +471,59 @@ function buildDietSection(takeaways, desserts, drink) {
 async function setDrinkEntry(date, level) {
   const existing = await getEntriesByDateAndType(date, 'drink');
   const cfg = CONFIG.drinks.levels[level];
-  await putEntry({ id: existing[0]?.id || `drink-${date}`, date, type: 'drink', level, points: cfg.points });
+  await putEntry({ id: existing[0]?.id || `drink-${date}`, date, type: 'drink', level, points: cfg.points,
+    planned: _dietPlanned });
 }
 
 async function clearDrinkEntry(date) {
   const existing = await getEntriesByDateAndType(date, 'drink');
   if (existing[0]) await deleteEntry(existing[0].id);
+}
+
+/* ----------------------------------------------------------
+   Calories + protein (typed from MyFitnessPal before bed)
+   One entry per day; saving replaces that day's numbers.
+   ---------------------------------------------------------- */
+let _dietPlanned = false;   /* default: a takeaway / drinks night counts as unplanned */
+
+function calorieTarget(dayType) {
+  const t = CONFIG.targets;
+  return dayType === 'hard' ? t.caloriesHard : dayType === 'light' ? t.caloriesLight : t.caloriesBase;
+}
+
+function buildNutritionSection(entry, dayType) {
+  const t = CONFIG.targets, kcalT = calorieTarget(dayType);
+  const has = !!entry;
+  const over = has && entry.calories - kcalT;
+  const status = has ? `
+    <div class="nut-status">
+      <span class="${over > 300 ? 'text-red' : ''}"><b class="mono">${entry.calories.toLocaleString('en-IE')}</b> / ${kcalT.toLocaleString('en-IE')} kcal${over > 300 ? `, ${over} over` : ''}</span>
+      <span class="${entry.protein >= t.protein ? 'text-green' : ''}"><b class="mono">${entry.protein}</b> / ${t.protein} g protein</span>
+    </div>` : '';
+  const div = document.createElement('div');
+  div.className = 'card';
+  div.innerHTML = `
+    <div class="card-title">Calories + protein</div>
+    <div class="form-sublabel" style="margin-bottom:10px;">From MyFitnessPal before bed. ${dayType === 'hard' ? 'Hard' : 'Light'} day target: ${kcalT.toLocaleString('en-IE')} kcal, ${t.protein} g protein.</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <input type="text" inputmode="numeric" autocomplete="off" class="input-field input-field-sm mono" id="cal-input"
+        placeholder="kcal" value="${has ? entry.calories : ''}" style="flex:1;min-width:0;">
+      <input type="text" inputmode="numeric" autocomplete="off" class="input-field input-field-sm mono" id="protein-input"
+        placeholder="protein g" value="${has ? entry.protein : ''}" style="flex:1;min-width:0;">
+      <button class="btn btn-sm btn-primary" id="nutrition-save">${has ? 'Update' : 'Save'}</button>
+    </div>
+    ${status}`;
+  return div;
+}
+
+async function saveNutrition() {
+  const cal = parseSteps(document.getElementById('cal-input')?.value);
+  const pro = parseSteps(document.getElementById('protein-input')?.value);
+  if (cal === null || cal < 300 || cal > 10000) return showToast('Enter calories (kcal).', 'error');
+  if (pro === null || pro > 600) return showToast('Enter protein in grams.', 'error');
+  await putEntry({ id: `nutrition-${_selectedDate}`, date: _selectedDate, type: 'nutrition', calories: cal, protein: pro });
+  showToast(`${cal.toLocaleString('en-IE')} kcal, ${pro} g protein saved.`);
+  renderToday();
 }
 
 /* ----------------------------------------------------------
@@ -582,6 +649,11 @@ function loggedRow(entry) {
     </div>`;
 }
 
+/* Older entries have no planned field: shown without a tag */
+function plannedTag(e) {
+  return e.planned === true ? ' · Planned' : e.planned === false ? ' · Unplanned' : '';
+}
+
 function entryDisplay(e) {
   switch (e.type) {
     case 'training':
@@ -598,13 +670,16 @@ function entryDisplay(e) {
     }
     case 'takeaway':
       return { icon: '🍔', title: e.name,
-        sub: e.tier.charAt(0).toUpperCase() + e.tier.slice(1) + ' tier',
+        sub: e.tier.charAt(0).toUpperCase() + e.tier.slice(1) + ' tier' + plannedTag(e),
         value: `+${e.points} pts` };
+    case 'nutrition':
+      return { icon: '🍽️', title: 'Calories + protein', sub: `${e.protein} g protein`,
+        value: `${e.calories.toLocaleString('en-IE')} kcal` };
     case 'dessert':
       return { icon: '🍰', title: 'Dessert / treat', sub: null, value: '+1 pt' };
     case 'drink':
       return { icon: '🍺', title: `Drinks (${e.level})`,
-        sub: CONFIG.drinks.levels[e.level]?.def,
+        sub: (CONFIG.drinks.levels[e.level]?.def || '') + plannedTag(e),
         value: `${e.points} pts` };
     case 'bodyweight':
       return { icon: '⚖️', title: 'Weigh-in', sub: null, value: `${e.kg} kg` };
@@ -997,7 +1072,7 @@ function openTakeawayOtherModal() {
     if (!name) return showToast('Enter a name.', 'error');
     if (!tier) return showToast('Pick a tier.', 'error');
     await addEntry({ date: _selectedDate, type: 'takeaway', name, tier,
-      points: CONFIG.takeaway.tiers[tier].points });
+      points: CONFIG.takeaway.tiers[tier].points, planned: _dietPlanned });
     closeModal(); showToast(`${name} logged.`); renderToday();
   });
 }

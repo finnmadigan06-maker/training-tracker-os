@@ -160,6 +160,8 @@ const DEFAULT_CONFIG = {
     bronco: { green: 300, amber: 308,            /* seconds: green under, amber up to and including */
               priorBest: 296, goal: 270,         /* 4:56 best before the app, 4:30 long-term goal */
               seasonTarget: 296 },               /* Season 1: beat 4:56 */
+    squat:  { goal: 0 },                         /* top set kg goal, 0 = not set */
+    shooting: { max: 10, target: 0 },            /* fatigued shooting test (Saturday), score out of max */
   },
 
   sleep: {
@@ -169,6 +171,21 @@ const DEFAULT_CONFIG = {
 
   backup: {
     reminderDays: 14,
+  },
+
+  /* Targets (Life OS brief section 7) */
+  targets: {
+    caloriesBase:  2400,      /* a day on average */
+    caloriesHard:  2630,
+    caloriesLight: 2150,
+    protein:       160,       /* g a day */
+    steps:         12000,
+    wake:          '05:30',   /* weekdays */
+    wakeGraceMin:  10,        /* up by 5:40 still counts */
+    phoneAway:     '22:00',
+    fundWeekly:    250,       /* euro into the emergency fund a week */
+    weightKg:      71,
+    weightBy:      '2027-03-01',
   },
 
   /* Weekly plan: your default week (session type keys, see plan.js) */

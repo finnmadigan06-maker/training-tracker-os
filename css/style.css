@@ -1410,3 +1410,8 @@ button.phase-badge:active { opacity: 0.75; }
 .we-add { flex-shrink: 0; }
 .we-picker { margin: 6px 0 4px; }
 .we-picker.hidden { display: none; }
+
+/* Calories + protein, planned / unplanned */
+.nut-status { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin-top: 10px; }
+.diet-planned { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--card-border); }
