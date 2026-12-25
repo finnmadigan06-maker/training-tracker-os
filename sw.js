@@ -1,13 +1,14 @@
 /* ============================================================
    SERVICE WORKER  --  Training Tracker
    Strategy:
+     Supabase (your data)           -- never cached, always network
      App shell (HTML/CSS/JS/icons) -- cache-first, background update
      Google Fonts                   -- network-first, cache fallback
      Everything else                -- network-first, cache fallback
    Bump CACHE_VERSION when deploying a new build to force refresh.
    ============================================================ */
 
-const CACHE_VERSION = 'tt-v11';
+const CACHE_VERSION = 'tt-v12';
 const FONT_CACHE    = 'tt-fonts-v1';
 
 const APP_SHELL = [
@@ -15,6 +16,8 @@ const APP_SHELL = [
   './index.html',
   './manifest.json',
   './css/style.css',
+  './js/supabase-config.js',
+  './js/sync.js',
   './js/config.js',
   './js/data.js',
   './js/app.js',
@@ -29,7 +32,7 @@ const APP_SHELL = [
   './js/progress.js',
   './js/review.js',
   './js/settings.js',
-  './js/sample.js',
+  './js/verify.js',
   './icons/icon.svg',
   './icons/icon-maskable.svg',
 ];
@@ -68,6 +71,10 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+
+  /* Your data (Supabase) always goes straight to the network and is
+     never stored in the offline cache */
+  if (url.hostname.endsWith('.supabase.co')) return;
 
   /* Google Fonts -- network-first, long-lived font cache */
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {

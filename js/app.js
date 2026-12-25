@@ -125,6 +125,7 @@ async function doExport() {
 
 async function doImport(jsonText) {
   await importData(jsonText);
+  cloudFlush().catch(() => showToast('Saved on this device. It will upload when you reconnect.'));
   CONFIG = loadConfig();
   await lockWeekPhases();
   showToast('Data restored successfully.', 'success');
@@ -193,9 +194,10 @@ async function offerMatchDefaultsUpdate() {
 }
 
 /* ----------------------------------------------------------
-   Init: open DB, then show Today tab
+   Init: open DB, sign in and sync with the cloud, then show Today
    ---------------------------------------------------------- */
 openDB()
+  .then(() => cloudStart())
   .then(() => migrateWeeklySteps())
   .then(async n => {
     if (n) console.log(`Migrated ${n} weekly steps entr${n > 1 ? 'ies' : 'y'} to daily.`);

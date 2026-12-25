@@ -87,19 +87,25 @@ async function addEntry(entry) {
   await openDB();
   if (!entry.id)   entry.id   = newId();
   if (!entry.date) entry.date = todayStr();
-  return promisify(txStore('readwrite').add(entry));
+  const r = await promisify(txStore('readwrite').add(entry));
+  cloudQueueEntry(entry);
+  return r;
 }
 
 async function putEntry(entry) {
   await openDB();
   if (!entry.id)   entry.id   = newId();
   if (!entry.date) entry.date = todayStr();
-  return promisify(txStore('readwrite').put(entry));
+  const r = await promisify(txStore('readwrite').put(entry));
+  cloudQueueEntry(entry);
+  return r;
 }
 
 async function deleteEntry(id) {
   await openDB();
-  return promisify(txStore('readwrite').delete(id));
+  const r = await promisify(txStore('readwrite').delete(id));
+  cloudQueueDelete(id);
+  return r;
 }
 
 async function getEntry(id) {
@@ -167,18 +173,23 @@ async function migrateWeeklySteps() {
   const today = todayStr();
   const tx    = _db.transaction([STORE], 'readwrite');
   const store = tx.objectStore(STORE);
+  const added = [];
   for (const e of old) {
     store.delete(e.id);
     for (const date of weekDays(weekStartStr(e.date))) {
       if (date >= today) continue;
-      store.put({ id: `steps-${date}`, date, type: ENTRY_TYPES.STEPS,
-        steps: e.avgSteps, migratedFrom: 'weekly' });
+      const n = { id: `steps-${date}`, date, type: ENTRY_TYPES.STEPS,
+        steps: e.avgSteps, migratedFrom: 'weekly' };
+      store.put(n);
+      added.push(n);
     }
   }
   await new Promise((resolve, reject) => {
     tx.oncomplete = resolve;
     tx.onerror    = (ev) => reject(ev.target.error);
   });
+  old.forEach(e => { if (!added.some(n => n.id === e.id)) cloudQueueDelete(e.id); });
+  cloudQueueEntries(added);
   return old.length;
 }
 
@@ -206,6 +217,12 @@ async function findMatchDefaultUpdates() {
 }
 
 async function saveEntries(entries) {
+  await saveEntriesLocal(entries);
+  cloudQueueEntries(entries);
+}
+
+/* This device only (used by sync when the cloud already has them) */
+async function saveEntriesLocal(entries) {
   await openDB();
   const tx    = _db.transaction([STORE], 'readwrite');
   const store = tx.objectStore(STORE);
@@ -337,6 +354,8 @@ async function exportData() {
 /* ----------------------------------------------------------
    Import (restore from JSON)
    Caller must show a confirm prompt before calling this.
+   Replaces everything on this device AND in the cloud, so a
+   backup of the current data is downloaded first (if any).
    ---------------------------------------------------------- */
 async function importData(jsonString) {
   const payload = JSON.parse(jsonString);
@@ -344,8 +363,15 @@ async function importData(jsonString) {
   if (!payload.entries || !Array.isArray(payload.entries)) {
     throw new Error('Invalid backup file: missing entries array.');
   }
+  const bad = payload.entries.filter(e => !e || !e.id || !e.type || !/^\d{4}-\d{2}-\d{2}$/.test(e.date || ''));
+  if (bad.length) {
+    throw new Error(`Invalid backup file: ${bad.length} entr${bad.length > 1 ? 'ies are' : 'y is'} missing an id, type or date.`);
+  }
 
   await openDB();
+
+  /* Never overwrite without a backup first */
+  if ((await getAllEntries()).length) await exportData();
 
   /* Clear existing entries */
   await promisify(_db.transaction([STORE], 'readwrite').objectStore(STORE).clear());
@@ -361,6 +387,9 @@ async function importData(jsonString) {
     tx.oncomplete = resolve;
     tx.onerror    = (e) => reject(e.target.error);
   });
+
+  /* The cloud's entries are replaced by these */
+  cloudQueueReplaceAll(payload.entries);
 
   /* Older backups may still hold weekly steps */
   await migrateWeeklySteps();

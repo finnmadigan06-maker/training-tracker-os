@@ -14,9 +14,9 @@ function renderSettings() {
   const scrollTop = body.scrollTop;
 
   const frag = document.createDocumentFragment();
+  frag.appendChild(buildAccountCard());
   frag.appendChild(buildDataCard());
   frag.appendChild(buildPhaseCard());
-  frag.appendChild(buildSampleDataCard());
   frag.appendChild(buildGymCard());
   frag.appendChild(buildActivitiesCard());
   frag.appendChild(buildRecoveryCard());
@@ -51,11 +51,38 @@ function buildDataCard() {
       💾 ${backupInfo}
     </div>
     <div class="btn-group">
-      <button class="btn btn-secondary" id="s-export">Export backup</button>
+      <button class="btn btn-secondary" id="s-export">Download backup</button>
       <button class="btn btn-secondary" id="s-import-trigger">Import backup</button>
     </div>
+    <button class="btn btn-ghost btn-sm" id="s-verify-trigger" style="padding-left:0;margin-top:8px;">Check against a backup file</button>
     <input type="file" id="s-import-file" accept=".json"
+      style="position:absolute;opacity:0;pointer-events:none;width:0;height:0;">
+    <input type="file" id="s-verify-file" accept=".json"
       style="position:absolute;opacity:0;pointer-events:none;width:0;height:0;">`);
+}
+
+/* Account: who is signed in and whether everything has reached the cloud */
+function buildAccountCard() {
+  const pending = cloudPendingCount();
+  const last = cloudLastSynced();
+  const when = last
+    ? `${fmtDate(dateToStr(last))}, ${fmtTime(`${String(last.getHours()).padStart(2, '0')}:${String(last.getMinutes()).padStart(2, '0')}`)}`
+    : 'Not yet';
+  const state = cloudLastError
+    ? `<span style="color:var(--red);">Upload problem: ${escapeHtml(cloudLastError)}</span>`
+    : pending
+      ? `<span style="color:var(--orange);">${pending} change${pending > 1 ? 's' : ''} waiting to upload</span>`
+      : `<span style="color:var(--green);">✓ Everything is in the cloud</span>`;
+  const div = card('Account', `
+    <div style="font-size:13px;margin-bottom:4px;">Signed in as <b>${escapeHtml(cloudEmail())}</b></div>
+    <div style="font-size:12px;font-weight:600;margin-bottom:4px;">${state}</div>
+    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">Last synced: ${when}</div>
+    <div class="btn-group">
+      <button class="btn btn-secondary" id="s-sync">Sync now</button>
+      <button class="btn btn-secondary" id="s-signout">Sign out</button>
+    </div>`);
+  div.id = 'account-card';
+  return div;
 }
 
 /* Phase schedule: each phase runs from its start until the next one starts */
@@ -128,15 +155,6 @@ function buildMonsterSettingsCard() {
     <div style="font-size:12px;color:var(--text-secondary);margin-bottom:10px;">Money saved = max(0, baseline x days - cans) x price, per week. The weekly target is set on the Progress tab.</div>
     ${sRow('Baseline', 'cans a day (old normal)', 'monsters.baselinePerDay', m.baselinePerDay, 0, 20, false, '', 0.5)}
     ${sRow('Price per can', 'euro', 'monsters.pricePerCan', m.pricePerCan, 0, 20, true, '', 0.05)}`);
-}
-
-function buildSampleDataCard() {
-  return card('Developer', `
-    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">
-      Load 6 weeks of realistic fake data to preview every screen before real use begins.
-      Existing entries are not removed.
-    </p>
-    <button class="btn btn-secondary btn-full" id="s-sample">Load sample data</button>`);
 }
 
 function buildGymCard() {
@@ -304,13 +322,26 @@ function attachSettingsHandlers() {
     const reader = new FileReader();
     reader.onload = ev => {
       confirmAction(
-        'This will replace all your data with the backup. This cannot be undone.',
+        'This replaces all your data, on this device and in the cloud, with the backup. A backup of your current data downloads first.',
         async () => {
           try { await doImport(ev.target.result); }
           catch (err) { showToast('Import failed: ' + err.message, 'error'); }
         }
       );
     };
+    reader.readAsText(file);
+  });
+
+  /* Check a backup file against what is stored in the cloud */
+  body.querySelector('#s-verify-trigger')?.addEventListener('click', () => {
+    body.querySelector('#s-verify-file').click();
+  });
+  body.querySelector('#s-verify-file')?.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = '';
+    const reader = new FileReader();
+    reader.onload = ev => runVerify(ev.target.result);
     reader.readAsText(file);
   });
 
@@ -342,8 +373,15 @@ function attachSettingsHandlers() {
       () => saveSchedule(deepClone(DEFAULT_CONFIG.phases.schedule), 'Schedule reset.'));
   });
 
-  /* Sample data */
-  body.querySelector('#s-sample')?.addEventListener('click', () => loadSampleData());
+  attachAccountHandlers(body);
+  cloudOnChange = () => {
+    const old = document.getElementById('account-card');
+    if (old && !document.getElementById('screen-settings')?.classList.contains('hidden')) {
+      const fresh = buildAccountCard();
+      old.replaceWith(fresh);
+      attachAccountHandlers(fresh);
+    }
+  };
 
   /* Reset */
   body.querySelector('#s-reset')?.addEventListener('click', () => {
@@ -356,6 +394,25 @@ function attachSettingsHandlers() {
         renderSettings();
       }
     );
+  });
+}
+
+/* Account card buttons (also re-attached when the card refreshes) */
+function attachAccountHandlers(body) {
+  body.querySelector('#s-sync')?.addEventListener('click', async () => {
+    const r = await cloudSync();
+    if (r === 'signed-out') return location.reload();
+    showToast(r === 'offline' ? 'Could not reach the cloud. Try again when online.' : 'Synced.',
+      r === 'offline' ? 'error' : 'success');
+    renderSettings();
+    cloudRefreshScreen(r);
+  });
+  body.querySelector('#s-signout')?.addEventListener('click', () => {
+    const pending = cloudPendingCount();
+    confirmAction(pending
+      ? `${pending} change${pending > 1 ? 's have' : ' has'} not uploaded yet and will be lost. Sign out anyway?`
+      : 'Sign out? This device’s copy is removed. Everything stays in the cloud.',
+      () => cloudSignOut());
   });
 }
 
