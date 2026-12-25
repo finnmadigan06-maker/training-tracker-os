@@ -47,8 +47,11 @@ async function renderToday({ keepTyped = true } = {}) {
       ? await getEntriesByDateRange(goalsEarliestStart(goals), todayStr()) : [];
     const goalsStrip = buildGoalsStrip(goals.map(g => evaluateGoal(g, goalEntries)));
 
+    const planCard = await buildPlanCard();
+
     const frag = document.createDocumentFragment();
     frag.appendChild(buildDateBar());
+    frag.appendChild(planCard);
     frag.appendChild(buildPaceCard(thisWeekEntries, lastWeekEntries));
     if (goalsStrip) frag.appendChild(goalsStrip);
     frag.appendChild(buildGymSection());
@@ -65,6 +68,7 @@ async function renderToday({ keepTyped = true } = {}) {
     body.appendChild(frag);
     body.scrollTop = scrollTop;
     attachTodayHandlers();
+    attachPlanCardHandlers(body, () => renderToday());
     restoreInputs(body, typed);
 
   } catch (err) {

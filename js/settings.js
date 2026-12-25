@@ -17,6 +17,7 @@ function renderSettings() {
   frag.appendChild(buildAccountCard());
   frag.appendChild(buildDataCard());
   frag.appendChild(buildPhaseCard());
+  frag.appendChild(buildDefaultWeekCard());
   frag.appendChild(buildGymCard());
   frag.appendChild(buildActivitiesCard());
   frag.appendChild(buildRecoveryCard());

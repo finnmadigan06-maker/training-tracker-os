@@ -171,6 +171,12 @@ const DEFAULT_CONFIG = {
     reminderDays: 14,
   },
 
+  /* Weekly plan: your default week (session type keys, see plan.js) */
+  plan: {
+    firstWeek: '2026-12-28',
+    template: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] },
+  },
+
   /* Monster tracker money saved (weekly target is per week, see monsters.js) */
   monsters: {
     baselinePerDay: 3,      /* cans a day before tracking (old normal) */
