@@ -65,6 +65,13 @@ create policy "own state" on public.app_state
   using      (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
+-- Logged-in users may use the tables (the policies above still limit
+-- them to their own rows). Newer Supabase projects don't grant this
+-- automatically for tables created in SQL.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.entries   to authenticated;
+grant select, insert, update, delete on public.app_state to authenticated;
+
 -- Logged-out visitors get nothing at all
 revoke all on public.entries   from anon;
 revoke all on public.app_state from anon;
