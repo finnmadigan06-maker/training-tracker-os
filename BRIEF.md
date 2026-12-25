@@ -1,216 +1,133 @@
-# Training Tracker: Build Brief
+# BRIEF.md: Finn's Life OS
 
-## What this is
-A personal phone web app for one user (Finn) that tracks exercise load, sleep, recovery work, diet "damage" and bodyweight, then gives a Whoop-style weekly review with a Week Score out of 100. It stores all history on the phone, compares weeks and months, and motivates daily by showing "this week so far vs same point last week".
+> Read this whole file before writing any code. Then read the existing training tracker code in this folder. Propose a plan and wait for my OK before changing anything.
 
-## Hard constraints
-- No backend, no accounts, no external APIs, no AI calls, no connectors. Everything runs in the browser.
-- Plain HTML, CSS and vanilla JavaScript (no framework, no build step), so it can be hosted as static files.
-- Mobile first, designed for an iPhone at 390px wide. Must be installable to the home screen as a PWA (manifest + service worker, works offline).
-- Data stored on the device in IndexedDB (or localStorage if simpler), with Export (download JSON backup) and Import (restore from JSON) buttons in Settings.
-- Week runs Monday to Sunday.
-- All default numbers below (minutes, RPE, targets, points) must live in one config object and be editable from a Settings screen.
-- Never use em dashes in any UI text.
+## 1. What this is
+A personal operating system for one user (me, Finn). It's a phone-first web app that grows out of my existing training tracker. It holds my daily inputs, my goals and my history in one place.
 
-## Look and feel
-Clean light style. Background #F6F7F9, cards white with 1px #E3E6EB border and 16px radius, text #15181E, secondary text #5A6270, accent blue #1F4FD1, good green #2E7D4F, warning orange #B4520F. Font: Manrope for text, JetBrains Mono for numbers (Google Fonts). Big tap targets (min 44px). Bottom tab bar: Today, Sleep, Week, History, Settings.
+**2027 theme:** Systems. Action. Consistency.
+**Two goals for the year:** be the best athlete I can be, and make money.
 
-## Core formula
-**Load = minutes × RPE ÷ 10** (RPE = effort out of 10).
+**The one rule for every feature:** it must change a decision I make. If I can't name the decision a number drives, it doesn't go in. Simple beats complete. My current tracker works because it's simple and I act on it, so keep that.
 
----
+## 2. Context
+- I'm 20, a GAA full forward (football and hurling) with St. Patrick's.
+- I start a placement at Waystone Cashel on Jan 4, 2027. I'll work Mon to Fri 9 to 5:30, wake at 5:30, train before work, and have phone away at 10pm.
+- **Season 1 "The Build" runs Jan 4 to Mar 14, 2027:** Cut 2 plus pre-season. The league starts around Mar 15.
+- I'm on an iPhone, using the app from the home screen, and building on a Windows laptop.
 
-## Screen 1: Today (logging)
+## 3. The existing tracker: the OS must do everything it does today
+The OS is a superset of the current app (in this folder). **Every feature below must still work, with the same rules and settings, before anything new is added.** Read the code to confirm the exact behaviour, and list anything you find that isn't on this list.
 
-### Top: pace card (daily motivation)
-Two live numbers, each compared to the same point in last week (e.g. Monday to Wednesday this week vs Monday to Wednesday last week), with % change and colour:
-1. **Total load so far** (training + steps, higher is green)
-2. **Takeaway Damage so far** (lower is green)
+**Logging (entry types in the data)**
+- **Training sessions:** gym (Full body / Accessory / Abs, each with default minutes and RPE), football training and hurling training (light/heavy), football and hurling matches (came on / full game), golf (9/18 holes, walk/cart), padel/tennis (light/heavy), runs (km + time, pace sets the RPE), conditioning, gym cardio (machine + easy/moderate/hard). Every session stores minutes, RPE, load (minutes x RPE / 10) and whether it was manually overridden.
+- **Bodyweight:** daily weigh-ins.
+- **Steps:** a daily number, typed in.
+- **Sleep:** lights off, wake time, hours in bed, wake feeling 1 to 5.
+- **Recovery:** sauna minutes, cold sessions, stretch minutes per day.
+- **Diet damage points:** takeaways (heavy 3 / medium 2 / light 1, with preset names per tier), desserts (1 point) and drinks (light 2 / medium 5 / heavy 9, with definitions).
+- **Monsters:** every can logged with date and time, plus a weekly target.
 
-### Gym (one tap, duration pre-filled and editable)
-| Type | RPE | Default minutes | Default load |
-|---|---|---|---|
-| Full body | 8 | 70 | 56 |
-| Accessory | 6 | 45 | 27 |
-| Abs | 5 | 25 | 12.5 |
+**Weekly and scoring**
+- Weekly checks per week: phase, fasted waist, bench top set (kg + reps), Bronco, each with green/amber thresholds.
+- Phase schedule (baseline / cut / hold / reverse / season) with dates, plus a per-week phase lock. Phase changes the Body score rules.
+- Load ratio bands (coast / green / amber / red), recovery score (sleep, wake feeling and recovery work weights), diet score thresholds, and the Week Score /100 (training 30, recovery 30, food 22, drinks 8, body 10).
+- Weekly comparisons and the monthly review in History.
 
-### Activity tiles with follow-up questions (one tap per answer, saves on final tap)
-| Tile | Follow-up | Minutes | RPE |
-|---|---|---|---|
-| Football training | Light / Heavy | 75 | 5 / 8 |
-| Hurling training | Light / Heavy | 75 | 5 / 8 |
-| Football match | Came on / Full game | 30 / 60 | 8 / 9 |
-| Hurling match | Came on / Full game | 30 / 60 | 8 / 9 |
-| Golf | Walk / Cart, then 18 / 9 holes | 18 holes = 240, 9 holes = 120 | Walk 2, Cart 1 |
-| Padel / Tennis | Light / Heavy | 60 | 4 / 6 |
-| Run | Enter km and time | from time | Pace under 4:45/km = 8, 4:45 to 5:30 = 7, slower = 5 |
-| Conditioning | Enter minutes | entered | 8 |
-| Gym cardio | Pick machine (Stairmaster, Treadmill incline walk, Bike, Rower, Cross trainer, Other), enter minutes, pick Easy / Moderate / Hard | entered | Easy 4, Moderate 6, Hard 8 |
+**Progress and goals**
+- Progress tab with weight tracking.
+- Goals system: deadline, weekly and monthly goals on any metric (sessions by type, average steps, weight with a direction), with archiving.
 
-### Recovery work (counters, log whenever done)
-- Sauna: minutes (+5 / -5 buttons)
-- Cold water (ice bath, sea swim, 2+ min cold shower): sessions (+1 / -1)
-- Stretching / mobility / yoga: minutes (+5 / -5)
+**Other**
+- Export data to JSON, with a backup reminder every 14 days.
+- A wall ball session type with a goal of at least 2 a week (add it if it isn't already there).
 
-### Diet (log only when it happens; home cooked days need nothing)
-**Takeaway Damage** (tap the item, points preset):
-| Tier | Points | Preset buttons |
-|---|---|---|
-| Heavy | 3 | Spice bag, Chipper, Chinese, Indian with naan or chips, Pizza, Kebab |
-| Medium | 2 | Burrito (Zambrero / similar), Wrap with chicken and sausage, Supermac's or McDonald's meal, Nando's with chips, Subway footlong |
-| Light | 1 | Boojum / burrito bowl, Nando's chicken with rice or salad, Poké, Grilled chicken wrap, Breakfast wrap with vegetables |
+**Nothing I use today can be lost.** I have already exported a full backup: `training-tracker-backup-2026-12-25.json`. Treat it as the source of truth for the migration.
 
-Plus an "Other" option where Finn types a name and picks Heavy / Medium / Light.
+## 4. Tech
+- **Keep it a static front end** (HTML/JS) hosted on GitHub Pages, installable on the iPhone home screen.
+- **Move storage from the browser to Supabase** (free tier): one user, an email magic-link login, and row-level security so only I can read my data. Phone and laptop must stay in sync.
+- **Migration: keep the data shape I already have.** The backup is one list of `entries` (each with `id`, `date`, `type` and type-specific fields) plus `settings`, `goals`, `weeks` and `monsters`. Mirror that in Supabase: an `entries` table (id, date, type, and a JSON column for the rest) plus one table or JSON row each for settings, goals, weeks and monsters. Don't redesign the data model on day one. Change the app's storage layer only, so the existing screens keep working on top of it.
+- Migrate the backup into Supabase once, then verify it: count every entry type in the file and in the database and show me both numbers side by side. Spot-check my latest weigh-in, the 107.5 bench week and the Monster cans.
+- Add a **"Download backup" button** that exports everything to JSON.
+- No secret keys in the front end. When the AI or the Fitbit sync arrive later, they go through a small serverless function (Cloudflare Worker or Supabase Edge Function).
+- Mobile first. Big tap targets. Logging any item should take 2 taps or fewer where possible.
+- No "status" fields anywhere. I never use them.
 
-**Desserts / treats:** +1 counter (each adds 1 point to Takeaway Damage).
+## 5. Home screen (one phone screen, no scrolling)
+Top to bottom:
+1. **Never-miss-twice flag** (only shows when triggered): "Yesterday slipped. Today is a normal reset day: train, meal prep only, lights out on time."
+2. **Today:** the planned session; live progress for steps, calories and protein against today's targets; a sauna or ice bath tick.
+3. **This week: 5 KPI bars**
+   - Sessions: x / 7
+   - 5:30 wakes: x / 5 (weekdays)
+   - Emergency fund: €x / €250
+   - Weight: this week's average vs last week's (target: down 0.25 to 0.5 kg)
+   - Fatigued shooting score (from Saturday's test)
+4. **This month: one strip:** Bronco, bench/squat top sets and money total, each as current vs target.
+5. **Countdown:** the next goal, its date and the days left.
+6. **Quick-log row:** morning weight, wake feeling (1 to 5), Monster can (one tap, timestamped; before/after 2pm is worked out from the time), session type + RPE, drinks or takeaway (planned / unplanned), and **tonight's calories + protein** (two number fields, typed from MyFitnessPal before bed until the sync arrives in v3).
 
-**Drinks** (separate line, its own total, not part of Takeaway Damage). Tap one level per night, with the definition shown under each button:
-| Level | Definition | Points |
-|---|---|---|
-| Light | Roughly 1 to 4 drinks | 2 |
-| Medium | Roughly 4 to 8 drinks | 5 |
-| Heavy | Any night with spirits, or 8+ drinks (nightclub, late night) | 9 |
+Until the integrations exist, steps and sleep are typed in, as they are today. Once v2 arrives they fill in automatically.
 
-### Steps
-One number field (numeric keypad, e.g. 10,240) for that day's total step count from Apple Health. Respects the date picker, so yesterday's total can be logged the next morning. One entry per day: if steps are already logged for that day, show the value and let it be edited (not additive).
+A recovery warning (see section 8) only appears on the home screen when something is off.
 
-**Daily steps load = max(0, steps - 6,000) ÷ 1,000 × (14 ÷ 7).** Example: 10,000 steps = 8 load that day; 10,000 every day = 56 for the week. Baseline (6,000) and weekly multiplier (14) are editable in Settings. Steps load counts in that day's total load, the daily load bars, "Where the load came from", the pace card and the load ratio. Days with no steps entry count as 0.
+## 6. Flag triggers (never miss twice)
+The flag turns on the next morning if yesterday had any of these:
+- Calories more than 300 over target
+- A planned session missed
+- An unplanned drinks night
 
-### Bodyweight
-Optional weigh-in field (kg, one decimal). Log as many or as few as Finn wants; ideally about 3 a week, mornings before food. Goal direction: losing weight slowly (0.25 to 0.75 kg a week).
+The flag clears after one clean day.
 
-### Logged today
-List of everything logged today with its load or points, each deletable and editable. Allow logging to a previous day (date picker) in case Finn forgets.
+## 7. Targets (all editable in Settings)
+| Item | Target |
+|---|---|
+| Calories | 2,400 a day (hard days about 2,630, light days about 2,150) |
+| Protein | 160 g |
+| Steps | 12,000 a day |
+| Wake | 5:30 weekdays |
+| Phone away | 10:00pm |
+| Monsters | 14 or fewer a week |
+| Emergency fund | €250 a week |
+| Weight | about 71 kg by around Mar 1 (Cut 2) |
+| Bench | 110 kg (current PR 107.5) |
+| Bronco | beat 4:56 |
 
----
+## 8. Pages behind the home screen
+Every page shows **current vs goal in big numbers**, plus a chart with a toggle for **12 weeks / 1 year / all time**, and the full entry list underneath.
+- **Body:** weight (daily entries, weekly averages, full history), waist, phase, progress photos (link only).
+- **Training:** sessions, type, minutes, RPE, load (minutes x RPE), weekly totals. Top sets only for the lifts. Full sets and reps stay in Hevy.
+- **Sleep & recovery:** bed and wake times, sleep duration, resting HR, HRV. Recovery light: green / amber.
+- **Metrics:** tests (Bronco, sprints, single-leg broad jump, bench, squat, RDL) and skill scores (win-curl-shoot /10, 15 easy points /15, bad-side wall ball).
+- **Matches:** each game assigned to a team/grade (e.g. Junior A football league, U21 B football). It records score, personal ratings and pre-match inputs (sleep, carb load, Monster timing), and shows totals and averages per grade. Later, an AI one-liner links the inputs to the performance.
+- **Season:** the season's goals, the 5 weekly KPIs, the 3 monthly KPIs and week-by-week history.
+- **Money:** € saved and side income each week, plus the running total.
+- **Weekly review (Sunday):** pre-filled with the week's numbers, plus my review questions.
 
-## Screen 2: Sleep (morning, about 10 seconds)
-1. **Phone away / lights off** time (e.g. 23:30)
-2. **Wake time** (e.g. 08:00)
-3. **Time in bed**, calculated automatically (handle crossing midnight)
-4. **Wake feeling** 1 to 5 tap: 1 Wrecked, 2 Groggy, 3 OK, 4 Good, 5 Flying
+## 9. Features that drive decisions
+1. **On-pace line:** projects weight and Bronco to the target date at the current rate.
+2. **"This time last year":** shows the same metric from a year ago next to today's.
+3. **PB alerts:** a new best on a lift or test gets flagged and saved to history automatically.
+4. **Recovery light:** amber if resting HR is clearly above my baseline, or HRV clearly below it, for 2+ mornings.
 
-A sleep entry belongs to the date of the morning you woke up.
-Below: a 7-night bar chart of time in bed, with bars under 8h in orange.
+## 10. Build order (layers; ship each one before starting the next)
+- **v1, by Jan 4 (about 8 to 10 hours):** Supabase plus migration (with everything in section 3 still working), home screen, quick-log including manual daily calories + protein, flag, targets in Settings, Body and Training pages with history.
+- **v2, around February:** Fitbit sync through the **Google Health API** (the Fitbit Web API was replaced by it). It pulls steps, sleep and wake times, resting HR, HRV, skin temp and workout HR. The API scopes are "Restricted": check whether a personal-use app on my own account can run in testing mode. Sleep and wake KPIs then fill in automatically.
+- **v3:** MyFitnessPal daily totals (calories, protein, carbs, fat) arrive automatically and replace the manual fields from v1. Investigate whether MFP syncs to Fitbit / Google Health and can be read from there. If not, the manual fields stay.
+- **v4:** Metrics, Matches, Season and Money pages, the weekly review and the on-pace/last-year/PB features.
+- **v5 (last):** an AI chat in the corner that answers using a summary of my data, through a serverless function holding the API key.
 
----
+## 11. Out of scope (don't build)
+- A to-do list (I use paper)
+- A calendar (I use Notion Calendar)
+- Every set and rep from Hevy
+- Fitbit's calories-burned number
+- Sleep stages (REM etc.) as a headline number
+- Stock or trading tracking
+- Mood scores beyond wake feeling
 
-## Screen 3: Week (the weekly review)
-
-### Layout (top to bottom)
-1. Week header with date range, arrows and swipe left/right between weeks.
-2. Dashboard (hero + metric tiles).
-3. Charts.
-4. Flags.
-5. Backup reminder (only when due).
-6. "How scores work": collapsed by default, tap to expand. Holds the steps formula, score thresholds and all other formula text.
-
-### Steps (logged daily on Today, see Screen 1)
-Week screen shows **Avg daily steps** (average of the days with steps logged) plus "X of 7 days logged". Days with no steps entry count as 0 load, not as 6,000.
-
-### Hero
-**Week Score out of 100** as a large coloured ring with the number in the middle: 80+ green, 60 to 79 amber, under 60 red. Shown as the full reveal once the week is complete (Sunday); mid-week it is labelled "in progress". Under it: change vs last week (e.g. "+6 vs last week") and the 5 slices (Training, Recovery, Food, Drinks, Body) as small coloured bars showing points earned out of max.
-
-### Metric tiles (2 per row on phone)
-Total load, Load ratio, Recovery score, Avg time in bed, Avg wake feeling, Gym sessions, Pitch sessions, Cardio minutes, Avg daily steps, Takeaway Damage, Drinks points, Avg bodyweight.
-
-Each tile: label, big number, and a change chip vs last week with arrow + amount (e.g. "▲ 12%" or "▼ 3"). Colour is always paired with an arrow.
-- GREEN = better than last week, RED = worse, GREY = no change or no data last week.
-- Higher is better: total load (while load ratio is 1.5 or under; above 1.5 a drop is better), recovery score, time in bed, wake feeling, gym sessions, pitch sessions, cardio minutes, steps, Week Score.
-- Lower is better: Takeaway Damage, Drinks points, bodyweight.
-- Load ratio uses zone colour, not up/down: green 0.8 to 1.3, amber 1.3 to 1.5, red under 0.8 or over 1.5.
-
-Dashboard colours: green #1E9E5A, red #D93636, amber #E8A317, blue accent #1F4FD1, with light tinted tile backgrounds. Category accent bar on each tile: training blue, recovery purple, diet orange, body teal.
-
-### Charts
-- Daily load bars (training + steps), this week vs last week, Monday to Sunday
-- "Where the load came from": load by category (Football, Hurling, Gym, Cardio, Golf/Padel/Tennis, Steps)
-
-### Flags (auto-generated plain-English callouts, max 4, most important first)
-Examples of rules:
-- Cardio minutes down 20+ min vs last week: "Cardio down 40 min vs last week."
-- Load ratio over 1.5: "Spike week. Injury risk is up, pull something back."
-- Load ratio under 0.8: "Light week. You coasted."
-- 3+ nights under 7.5h in bed: "3 nights under 7.5h in bed."
-- Takeaway Damage up vs last week: "Takeaways up: 7 vs 3."
-- Heavy drinks night followed by wake feeling of 2 or less: "Heavy night Friday, wake score 2 on Saturday."
-- Positive flags in green too: "Takeaway Damage lowest in 4 weeks."
-
----
-
-## Scoring
-
-### Load ratio
-**This week's total load ÷ average total load of the previous 4 weeks.**
-- 0.8 to 1.3: green, building
-- Under 0.8: coasting
-- 1.3 to 1.5: amber, pushing hard
-- Over 1.5: red, spike / injury risk
-- Before 4 weeks of history: use the average of whatever previous weeks exist, show it greyed out with "Baseline building, X weeks to go". Week 1 has no ratio.
-
-### Recovery score (0 to 100)
-| Part | Points | Formula |
-|---|---|---|
-| Sleep | 65 | avg hours in bed ÷ 8 × 65, capped at 65 |
-| Wake feeling | 20 | avg wake score ÷ 5 × 20 |
-| Recovery work | 15 | Sauna 5 (min ÷ 45, capped) + Cold 5 (sessions ÷ 3, capped) + Stretch 5 (min ÷ 45, capped) |
-
-Averages use only the nights actually logged.
-
-### Week Score (0 to 100)
-| Slice | Points | Rule |
-|---|---|---|
-| Training | 30 | Ratio 0.8 to 1.3 = 30. Below 0.8: falls linearly to 0 at 0.4. 1.3 to 1.5: falls linearly to 20. Above 1.5: falls linearly to 0 at 2.0. Week 1 (no ratio): show slice as n/a and scale the Week Score from the other slices to out of 100 (same rule for any slice that is n/a). |
-| Recovery | 30 | Recovery score × 0.3 |
-| Diet: food | 22 | Takeaway Damage (takeaways + desserts) of 2 or under = 22, falls linearly to 0 at 12 |
-| Diet: drinks | 8 | Drinks points of 4 or under = 8, falls linearly to 0 at 15 |
-| Body | 10 | Weight trend, scored by the week's phase (see below) |
-
-Show the breakdown under the score so Finn can see exactly where points were lost.
-
-### Body slice: weight trend, scored by phase
-Weekly change = this week's average weigh-in minus last week's average weigh-in.
-Phases (default schedule, editable in Settings; each runs until the next starts): Baseline 2026-10-24, Cut 2026-11-09, Hold 2026-12-20, Cut 2027-01-11, Reverse 2027-02-22, Season 2027-03-15 onwards. A week takes the phase in effect on its Sunday; the current week's phase can be overridden on the Week tab. Finished weeks save their phase so they keep the score they earned. Weeks before the schedule are Cut.
-| Phase | Weekly change | Points |
-|---|---|---|
-| Cut | Down 0.25 to 0.75 / down more / down 0 to 0.25 / up 0 to 0.25 / up more | 10 / 6 / 6 / 3 / 0 |
-| Baseline, Hold, Season | Within 0.25 either way / 0.25 to 0.5 / more than 0.5 | 10 / 6 / 0 |
-| Reverse | Up 0 to 0.25 / down 0 to 0.25 / up or down more than 0.25 | 10 / 8 / 3 |
-| Any | No weigh-ins this week | 0 |
-
-Thin data rule: if this week or last week has only 1 weigh-in, use a 2-week rolling comparison instead (average of the last 2 weeks minus average of the 2 weeks before, divided by 2) and show a small "low data" tag.
-First week ever (nothing to compare to): Body slice is n/a and the Week Score is scaled from the other slices to out of 100.
-Extra flags (Cut): "Losing too fast, over 0.75 kg this week" and "Weight up 2 weeks running". Other phases flag a change in the lowest band.
-
-### Weekly checks (Week tab, saved per week, not in the Week Score)
-- Fasted waist (cm): change vs last logged and vs first logged.
-- Bench top set (kg x reps): e1RM = kg x (1 + reps / 30). Green 96+, amber 91.5 to 95.9, red below. Last 4 top sets listed.
-- Bronco (m:ss, optional, about every 4 weeks): green under 5:00, amber 5:00 to 5:08, red slower. Shows best (4:56 before the app) and goal 4:30.
-
----
-
-## Screen 4: History
-- **Weekly list:** every past week with Week Score, total load, load ratio, avg time in bed, recovery score, Takeaway Damage, drinks, avg weight. Tap a week to open its full Week review.
-- **Monthly view:** per calendar month, the averages of the above plus totals (sessions, cardio minutes, takeaways).
-- **Trend charts:** Week Score, total load, avg time in bed, Takeaway Damage and bodyweight over the last 12 weeks.
-
-## Screen 5: Settings
-- Edit all defaults (minutes, RPE, targets, takeaway presets and their points, drinks points, score thresholds).
-- Export data (download JSON backup with date in filename). Show a gentle reminder on the Week screen if no backup in 14+ days.
-- Import data (restore from JSON, with a confirm step).
-
----
-
-## Build plan (do it in this order, test each step)
-1. Project structure, design tokens, tab bar, data layer (save, load, export, import).
-2. Today screen: gym, activity tiles with follow-ups, recovery counters, diet, bodyweight, logged-today list.
-3. Sleep screen.
-4. Scoring engine (load, steps load, load ratio, recovery score, Week Score) as a separate, well-commented JS module with a few unit-style checks using the worked examples in this brief.
-5. Week screen with dashboard, charts, flags, pace card on Today.
-6. History screen.
-7. Settings screen.
-8. PWA manifest, icon and service worker for offline use and home-screen install.
-9. A "Load sample data" button (in Settings, removable later) that fills 6 weeks of realistic fake data so every screen can be checked before real use.
-10. Explain step by step how to host it for free (GitHub Pages or Netlify Drop) so Finn can open it on his iPhone and add it to the home screen.
-
-Ask Finn before changing any number or rule in this brief.
+## 12. How to work with me
+- Explain decisions in plain English first. I'm not a developer.
+- Small commits, each one working. Tell me exactly what to test on my phone after each step.
+- Never delete or overwrite my existing data without a backup first.

@@ -1,0 +1,25 @@
+# This repo is public. Personal data must never be committed.
+
+# Data backups and exports (any name, any folder)
+*backup*
+*.backup
+training-tracker-backup-*
+*export*.json
+
+# Any JSON except the app manifest
+*.json
+!manifest.json
+
+# Secrets and local config
+.env
+.env.*
+*.key
+*.pem
+supabase/.temp/
+supabase/.branches/
+
+# Editor / OS clutter
+.DS_Store
+Thumbs.db
+.vscode/
+node_modules/

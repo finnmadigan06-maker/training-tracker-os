@@ -1,6 +1,6 @@
 /* ============================================================
    SCORING ENGINE
-   All formulas come from BRIEF.md. Pure functions first,
+   All formulas come from BRIEF-tracker-v0.md. Pure functions first,
    then the async loader at the bottom.
 
    Formula reference:
