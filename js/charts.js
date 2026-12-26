@@ -110,3 +110,37 @@ function weeklyColumns({ bars, unit }) {
   const hits = bars.map((b, i) => ({ x: L + i * slot + slot / 2, html: b.tip }));
   return chartShell(svg, W, hits);
 }
+
+/* HRV trend: nightly dots (teal), 7-day average line (blue), shaded
+   normal band (baseline mean +/- SD). points: [{x, hrv, avg7, lo, hi}] */
+function hrvChart({ points, from, to }) {
+  if (!points.some(p => p.hrv !== null)) return null;
+  const W = 340, H = 180, L = 34, R = 8, T = 10, B = 22;
+  const vals = points.flatMap(p => [p.hrv, p.avg7, p.lo, p.hi]).filter(v => v !== null && v !== undefined);
+  const ticks = niceTicks(Math.min(...vals) - 2, Math.max(...vals) + 2);
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const t0 = strToDate(from).getTime(), t1 = Math.max(strToDate(to).getTime(), t0 + 86400000);
+  const X = d => L + (strToDate(d).getTime() - t0) / (t1 - t0) * (W - L - R);
+  const Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${CHART_GRID}" stroke-width="1"/>
+    <text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="${CHART_INK}">${fmtInt(v)}</text>`).join('');
+  /* contiguous runs where a value exists */
+  const runs = key => points.reduce((acc, p) => {
+    const ok = typeof (key === 'band' ? p.lo : p[key]) === 'number';
+    if (ok) { if (!acc.open) { acc.list.push([]); acc.open = true; } acc.list[acc.list.length - 1].push(p); } else acc.open = false;
+    return acc;
+  }, { list: [], open: false }).list;
+  const band = runs('band').map(run => `<polygon points="${[...run.map(p => `${X(p.x)},${Y(p.hi)}`), ...run.slice().reverse().map(p => `${X(p.x)},${Y(p.lo)}`)].join(' ')}" fill="${CHART_BLUE}" fill-opacity="0.10"/>`).join('');
+  const line = runs('avg7').map(run => run.length > 1
+    ? `<polyline points="${run.map(p => `${X(p.x)},${Y(p.avg7)}`).join(' ')}" fill="none" stroke="${CHART_BLUE}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '').join('');
+  const dots = points.filter(p => p.hrv !== null).map(p => `<circle cx="${X(p.x)}" cy="${Y(p.hrv)}" r="4" fill="${CHART_TEAL}" stroke="#fff" stroke-width="2"/>`).join('');
+  const n = points.length, every = n > 45 ? 21 : 7;
+  const xl = points.filter((_, i) => (n - 1 - i) % every === 0).map(p => `<text x="${X(p.x)}" y="${H - 6}" text-anchor="${X(p.x) > W - R - 18 ? 'end' : 'middle'}" font-size="10" fill="${CHART_INK}">${strToDate(p.x).getDate()} ${MONTH_SHORT[strToDate(p.x).getMonth()]}</text>`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="HRV trend">
+    ${grid}${band}${xl}
+    <line class="chart-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="${CHART_INK}" stroke-width="1" style="opacity:0"/>
+    ${line}${dots}</svg>`;
+  const hits = points.map(p => ({ x: X(p.x), html: `<b>${fmtDate(p.x)}</b><br>HRV ${p.hrv !== null ? Math.round(p.hrv) : '--'} ms<br>7-day avg ${typeof p.avg7 === 'number' ? Math.round(p.avg7) : '--'}${typeof p.lo === 'number' ? `<br>Normal ${Math.round(p.lo)}–${Math.round(p.hi)}` : ''}` }));
+  const legend = `<div class="chart-legend"><span><i style="background:${CHART_TEAL};border-radius:50%;"></i>Nightly HRV</span><span><i style="background:${CHART_BLUE};height:2px;"></i>7-day average</span><span><i style="background:${CHART_BLUE};opacity:.18;"></i>Normal range</span></div>`;
+  return chartShell(svg, W, hits, legend);
+}

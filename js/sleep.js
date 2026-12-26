@@ -29,6 +29,7 @@ async function renderSleep() {
     frag.appendChild(buildSleepDateBar());
     frag.appendChild(buildSleepForm(current));
     frag.appendChild(buildSleepChart(sleepEntries));
+    frag.appendChild(await buildRecoveryTrendCard(_sleepDate));
 
     body.innerHTML = '';
     body.appendChild(frag);

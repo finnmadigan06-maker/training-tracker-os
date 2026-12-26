@@ -253,8 +253,8 @@ function buildRecoveryCard() {
     ${sRow('Sauna tick on Home', 'min logged by one tap', 'recovery.saunaTickMin', r.saunaTickMin, 1, 60)}
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">Recovery light (Fitbit)</div>
     ${sRow('Resting HR above normal', 'bpm over your 14-morning average counts as off', 'recoveryLight.rhrUpBpm', CONFIG.recoveryLight.rhrUpBpm, 1, 20)}
-    ${sRow('HRV below normal', '% under your 14-morning average counts as off', 'recoveryLight.hrvDownPct', CONFIG.recoveryLight.hrvDownPct, 1, 50)}
-    ${sRow('Off mornings for amber', 'in a row', 'recoveryLight.mornings', CONFIG.recoveryLight.mornings, 1, 5, true)}`);
+    ${sRow('Off mornings for amber', 'resting HR, in a row', 'recoveryLight.mornings', CONFIG.recoveryLight.mornings, 1, 5)}
+    ${sRow('HRV band width', 'standard deviations: amber if the 7-day HRV average drops below the band', 'recoveryLight.hrvSdMult', CONFIG.recoveryLight.hrvSdMult, 0.5, 3, true, '', 0.25)}`);
 }
 
 function buildTakeawayCard() {

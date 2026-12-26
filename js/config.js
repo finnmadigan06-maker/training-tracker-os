@@ -80,8 +80,12 @@ const DEFAULT_CONFIG = {
     baselineDays: 14,      /* mornings in the baseline */
     lookbackDays: 30,      /* how far back to look for them */
     rhrUpBpm:     5,       /* off if resting HR is this far above baseline */
-    hrvDownPct:   15,      /* off if HRV is this % below baseline */
     mornings:     2,       /* amber after this many off mornings in a row */
+    hrvShortDays: 7,       /* HRV trend: rolling average of this many days... */
+    hrvShortMin:  3,       /* ...needing at least this many HRV nights in it */
+    hrvBaselineDays: 30,   /* baseline band: mean and SD of the 30 days before the 7-day window */
+    hrvMinDays:   14,      /* band starts once there are this many nights */
+    hrvSdMult:    1,       /* amber if the 7-day avg is below mean - this x SD */
   },
 
   takeaway: {
