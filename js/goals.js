@@ -58,11 +58,13 @@ const GOAL_METRICS = {
                         value: es => sumBy(Object.values(stepsByDate(es)), s => s) },
   'avg:steps':        { group: 'Averages', label: 'Avg daily steps', unit: 'steps', mode: 'level', whole: true,
                         value: es => { const v = avgOrNull(Object.values(stepsByDate(es))); return v === null ? null : Math.round(v); } },
-  'avg:bedHours':     { group: 'Averages', label: 'Avg time in bed', unit: 'h', mode: 'level',
-                        value: es => avgOrNull(es.filter(e => e.type === 'sleep' && e.hoursInBed > 0).map(e => e.hoursInBed)) },
-  'avg:wake':         { group: 'Averages', label: 'Avg wake feeling', unit: '/ 5', mode: 'level',
+  'avg:bedHours':     { group: 'Averages', label: 'Avg hours asleep', unit: 'h', mode: 'level',
+                        value: es => avgOrNull(es.map(sleepHoursOf).filter(h => h !== null)) },
+  'avg:efficiency':   { group: 'Averages', label: 'Avg sleep efficiency', unit: '%', mode: 'level',
+                        value: es => avgOrNull(es.filter(e => e.type === 'sleep' && e.efficiency > 0).map(e => e.efficiency)) },
+  'avg:wake':         { group: 'Averages', label: 'Avg wake feeling (before Fitbit)', unit: '/ 5', mode: 'level',
                         value: es => avgOrNull(es.filter(e => e.type === 'sleep' && e.wakeFeeling > 0).map(e => e.wakeFeeling)) },
-  'nights':           { group: 'Sleep', label: 'Nights in bed at least X hours', unit: 'nights', mode: 'count', whole: true },
+  'nights':           { group: 'Sleep', label: 'Nights asleep at least X hours', unit: 'nights', mode: 'count', whole: true },
   'limit:takeaway':   { group: 'Limits', label: 'Takeaway Damage (at most)', unit: 'pts', mode: 'limit', whole: true,
                         value: es => weekTakeawayDamage(es) },
   'limit:drinks':     { group: 'Limits', label: 'Drinks points (at most)', unit: 'pts', mode: 'limit', whole: true,
@@ -163,7 +165,7 @@ function goalValue(goal, entries, from, to) {
     return sumBy(es, e => sumBy(types, t => t.count(e)));
   }
   if (k === 'nights') {
-    return es.filter(e => e.type === 'sleep' && e.hoursInBed >= goal.metric.hours).length;
+    return es.filter(e => e.type === 'sleep' && (sleepHoursOf(e) ?? 0) >= goal.metric.hours).length;
   }
   return GOAL_METRICS[k].value(es);
 }

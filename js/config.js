@@ -114,7 +114,8 @@ const DEFAULT_CONFIG = {
     sleepWeight:    65,
     wakeWeight:     20,
     workWeight:     15,
-    sleepTarget:    8,    /* hours */
+    sleepTarget:    8,    /* hours asleep (Fitbit) */
+    efficiencyTarget: 90, /* % asleep while in bed; wakeWeight now scores this */
     saunaPoints:    5,
     coldPoints:     5,
     stretchPoints:  5,
@@ -183,7 +184,6 @@ const DEFAULT_CONFIG = {
     steps:         12000,
     wake:          '05:30',   /* weekdays */
     wakeGraceMin:  10,        /* up by 5:40 still counts */
-    phoneAway:     '22:00',
     fundWeekly:    250,       /* euro into the emergency fund a week */
     weightKg:      71,
     weightBy:      '2027-03-01',

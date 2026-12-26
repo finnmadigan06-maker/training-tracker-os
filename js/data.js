@@ -222,6 +222,24 @@ async function saveEntries(entries) {
 }
 
 /* This device only (used by sync when the cloud already has them) */
+/* Sleep: hours slept from Fitbit (hoursAsleep); nights typed in before
+   Fitbit kept phone-away to wake (hoursInBed). null when not known. */
+function sleepHoursOf(e) {
+  if (!e || e.type && e.type !== 'sleep') return null;
+  if (typeof e.hoursAsleep === 'number' && e.hoursAsleep > 0) return e.hoursAsleep;
+  if (typeof e.hoursInBed === 'number' && e.hoursInBed > 0) return e.hoursInBed;
+  return null;
+}
+/* Sleep quality as a 0-1 fraction: Fitbit sleep efficiency vs the target;
+   older typed nights used wake feeling / 5. */
+function sleepQualityOf(e) {
+  if (!e) return null;
+  if (typeof e.efficiency === 'number' && e.efficiency > 0)
+    return Math.min(1, e.efficiency / (CONFIG.recoveryScore.efficiencyTarget || 90));
+  if (e.wakeFeeling > 0) return e.wakeFeeling / 5;
+  return null;
+}
+
 async function saveEntriesLocal(entries) {
   await openDB();
   const tx    = _db.transaction([STORE], 'readwrite');

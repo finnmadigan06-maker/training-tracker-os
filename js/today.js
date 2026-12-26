@@ -179,6 +179,13 @@ function attachTodayHandlers() {
     if (sub && n !== null) sub.textContent = `${fmtLoad(round1(computeDailyStepsLoad(n)))} load`;
   });
 
+  body.querySelector('#steps-unmanual')?.addEventListener('click', async () => {
+    await deleteEntry(`steps-${_selectedDate}`);
+    showToast('Removed. Fitbit fills it on the next pull.');
+    if (typeof fitbitSync === 'function') fitbitSync(true).catch(() => {});
+    renderToday();
+  });
+
   body.querySelector('#weight-save')?.addEventListener('click', saveWeight);
   body.querySelector('#weight-input')?.addEventListener('keydown', e => {
     if (e.key === 'Enter') saveWeight();
@@ -224,7 +231,7 @@ async function saveSteps() {
   const inp = document.getElementById('steps-input');
   const n = parseSteps(inp?.value);
   if (n === null || n > 150000) return showToast('Enter a valid step count.', 'error');
-  await putEntry({ id: `steps-${_selectedDate}`, date: _selectedDate, type: 'steps', steps: n });
+  await putEntry({ id: `steps-${_selectedDate}`, date: _selectedDate, type: 'steps', steps: n, manual: true });
   inp.value = inp.defaultValue;
   showToast(`${n.toLocaleString('en-IE')} steps saved. ${fmtLoad(round1(computeDailyStepsLoad(n)))} load.`);
   renderToday();
@@ -528,29 +535,37 @@ async function saveNutrition() {
 }
 
 /* ----------------------------------------------------------
-   Steps (day total from Apple Health)
+   Steps: filled by Fitbit; typing is a hidden fallback
    ---------------------------------------------------------- */
 function buildStepsSection(entry) {
   const has  = entry !== null;
-  const sub  = has
-    ? `${fmtLoad(round1(computeDailyStepsLoad(entry.steps)))} load`
-    : `Day total from Apple Health. Over ${CONFIG.steps.baseline.toLocaleString('en-IE')} adds load`;
+  const load = has ? `${fmtLoad(round1(computeDailyStepsLoad(entry.steps)))} load` : '';
+  const src  = !has ? '' : entry.manual ? 'entered by hand' : entry.source === 'fitbit' ? 'from Fitbit' : 'typed in';
   const div = document.createElement('div');
   div.className = 'card';
   div.innerHTML = `
     <div class="card-title">Steps</div>
-    <div class="form-row" style="padding:0;">
+    <div class="form-row" style="padding:0;border-bottom:none;">
       <div class="form-label">
-        ${has ? 'Logged' : 'Daily steps'}
-        <div class="form-sublabel" id="steps-sub">${sub}</div>
+        ${has ? `<b class="mono" style="font-size:18px;">${entry.steps.toLocaleString('en-IE')}</b>` : 'No steps yet'}
+        <div class="form-sublabel" id="steps-sub">${has ? `${load} · ${src}` : (typeof fitbitConnected === 'function' && fitbitConnected()
+          ? 'Fills in from Fitbit' : 'Connect Fitbit in Settings to fill this in')}</div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <input type="text" inputmode="numeric" pattern="[0-9,]*" autocomplete="off"
-          class="input-field input-field-sm mono" id="steps-input" placeholder="10,240"
-          value="${has ? entry.steps.toLocaleString('en-IE') : ''}" style="width:96px;">
-        <button class="btn btn-sm btn-primary" id="steps-save">${has ? 'Update' : 'Save'}</button>
+    </div>
+    <details class="manual-box"${entry?.manual ? ' open' : ''}>
+      <summary>Fitbit missed today? Enter steps by hand</summary>
+      <div class="form-row" style="padding:6px 0 0;border-bottom:none;">
+        <div class="form-label">Day total
+          <div class="form-sublabel">Over ${CONFIG.steps.baseline.toLocaleString('en-IE')} adds load</div></div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input type="text" inputmode="numeric" pattern="[0-9,]*" autocomplete="off"
+            class="input-field input-field-sm mono" id="steps-input" placeholder="10,240"
+            value="${entry?.manual ? entry.steps.toLocaleString('en-IE') : ''}" style="width:96px;">
+          <button class="btn btn-sm btn-primary" id="steps-save">Save</button>
+        </div>
       </div>
-    </div>`;
+      ${entry?.manual ? '<button class="btn btn-ghost btn-full" id="steps-unmanual" style="margin-top:6px;color:var(--text-secondary);">Remove hand entry (Fitbit fills it again)</button>' : ''}
+    </details>`;
   return div;
 }
 

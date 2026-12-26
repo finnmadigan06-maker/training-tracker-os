@@ -1451,7 +1451,9 @@ button.phase-badge:active { opacity: 0.75; }
 .month-strip i { font-style: normal; font-size: 10px; color: var(--text-secondary); white-space: nowrap; }
 .countdown { display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
 .countdown b { font-size: 20px; color: var(--text); }
-.quick-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.quick-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.home-sleep { font-size: 12px; color: var(--text-secondary); margin: 2px 0 8px; }
+.home-sleep b { color: var(--text); }
 .quick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px;
   border-radius: 12px; border: 1px solid var(--card-border); background: var(--card-bg); font: inherit; font-size: 10px;
   font-weight: 600; color: var(--text); cursor: pointer; padding: 4px 2px; }
@@ -1519,3 +1521,7 @@ button.phase-badge:active { opacity: 0.75; }
 .entry-del { color: var(--red); font-size: 18px; }
 .totals-table td, .totals-table th { text-align: right; }
 .totals-table td:first-child, .totals-table th:first-child { text-align: left; }
+.sleep-times { font-size: 12px; color: var(--text-secondary); text-align: center; margin-top: 6px; }
+.sleep-src { font-size: 11px; color: var(--text-secondary); text-align: right; margin-top: 8px; }
+.manual-box { margin-top: 12px; border-top: 1px solid var(--card-border); padding-top: 10px; }
+.manual-box summary { font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; padding: 4px 0; }

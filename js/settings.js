@@ -15,6 +15,7 @@ function renderSettings() {
 
   const frag = document.createDocumentFragment();
   frag.appendChild(buildAccountCard());
+  frag.appendChild(buildFitbitCard());
   frag.appendChild(buildDataCard());
   frag.appendChild(buildPhaseCard());
   frag.appendChild(buildDefaultWeekCard());
@@ -109,7 +110,6 @@ function buildTargetsCard() {
     ${sRow('Steps', 'a day', 'targets.steps', t.steps, 1000, 50000, false, '', 500)}
     ${sRowStr('Wake', 'weekdays', 'targets.wake', t.wake, 'time')}
     ${sRow('Wake grace', 'minutes after the wake target that still count', 'targets.wakeGraceMin', t.wakeGraceMin, 0, 60)}
-    ${sRowStr('Phone away', 'every night', 'targets.phoneAway', t.phoneAway, 'time')}
     ${head('Weekly')}
     ${sRow('Emergency fund', '€ a week', 'targets.fundWeekly', t.fundWeekly, 0, 10000, false, '', 5)}
     ${head('Body and tests')}
@@ -295,8 +295,9 @@ function buildScoreCard() {
     ${sRow('Full score up to (pts)', '', 'dietScore.drinksGreenMax', d.drinksGreenMax, 0, 20)}
     ${sRow('Zero score at (pts)', '', 'dietScore.drinksRedMin', d.drinksRedMin, 1, 50)}
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">Sleep</div>
-    ${sRow('Low hours threshold', 'hours (bar goes orange below this)', 'sleep.lowHoursThreshold', sl.lowHoursThreshold, 4, 10, false, '', 0.5)}
-    ${sRow('Sleep target', 'hours (full recovery score)', 'sleep.targetHours', sl.targetHours, 4, 12, true, '', 0.5)}
+    ${sRow('Low hours threshold', 'hours asleep (bar goes orange below this)', 'sleep.lowHoursThreshold', sl.lowHoursThreshold, 4, 10, false, '', 0.5)}
+    ${sRow('Sleep target', 'hours asleep (chart line)', 'sleep.targetHours', sl.targetHours, 4, 12, false, '', 0.5)}
+    ${sRow('Sleep efficiency target', '% asleep while in bed (full sleep-quality points)', 'recoveryScore.efficiencyTarget', CONFIG.recoveryScore.efficiencyTarget, 50, 100, true)}
     <div style="font-size:12px;color:var(--text-secondary);padding-top:10px;">Body score thresholds are under Phase schedule.</div>`);
 }
 
@@ -426,6 +427,7 @@ function attachSettingsHandlers() {
   });
 
   attachAccountHandlers(body);
+  attachFitbitHandlers(body);
   cloudOnChange = () => {
     const old = document.getElementById('account-card');
     if (old && !document.getElementById('screen-settings')?.classList.contains('hidden')) {

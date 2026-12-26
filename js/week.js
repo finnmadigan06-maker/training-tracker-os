@@ -232,10 +232,14 @@ function buildMetricGrid(data) {
     { label: 'Recovery score', cat: 'recovery', dir: 1,
       v: d => d.recoveryScore, unit: '/ 100',
       sub: d => d.recoveryNA ? `Needs 3 nights of sleep (${d.nightsLogged} logged)` : '' },
-    { label: 'Avg time in bed', cat: 'recovery', dir: 1,
+    { label: 'Avg sleep', cat: 'recovery', dir: 1,
       v: d => d.avgHoursInBed, fmt: fmtHours, dfmt: d => `${Math.round(Math.abs(d) * 60)}m` },
-    { label: 'Avg wake feeling', cat: 'recovery', dir: 1,
-      v: d => d.avgWakeFeeling, fmt: v => v.toFixed(1), unit: '/ 5', dfmt: d => Math.abs(d).toFixed(1) },
+    { label: 'Sleep efficiency', cat: 'recovery', dir: 1,
+      v: d => d.avgEfficiency, fmt: v => `${v}`, unit: '%', dfmt: d => `${Math.round(Math.abs(d))}` },
+    { label: 'Resting HR', cat: 'recovery', dir: -1,
+      v: d => d.avgRestingHr, fmt: v => `${v}`, unit: 'bpm', dfmt: d => `${Math.round(Math.abs(d))}` },
+    { label: 'HRV', cat: 'recovery', dir: 1,
+      v: d => d.avgHrv, fmt: v => `${v}`, unit: 'ms', dfmt: d => `${Math.round(Math.abs(d))}` },
     { label: 'Gym sessions', cat: 'training', dir: 1, whole: true,
       v: d => d.gymSessions.total },
     { label: 'Pitch sessions', cat: 'training', dir: 1, whole: true,
@@ -345,7 +349,7 @@ function weekNumbersHtml(d) {
       (needs 3), n/a, excluded`);
   } else {
     lines.push(`Recovery: ${d.nightsLogged} nights, avg ${d.avgHoursInBed !== null ? fmtHours(d.avgHoursInBed) : '--'}
-      in bed (${fmt1(d.recSleepPts)}), wake ${d.avgWakeFeeling !== null ? d.avgWakeFeeling.toFixed(1) : '--'}
+      asleep (${fmt1(d.recSleepPts)}), ${d.avgEfficiency !== null ? `efficiency ${d.avgEfficiency}%` : `wake ${d.avgWakeFeeling !== null ? d.avgWakeFeeling.toFixed(1) : '--'}`}
       (${fmt1(d.recWakePts)}), sauna ${d.saunaMin}m, cold ${d.coldSessions}, stretch ${d.stretchMin}m
       (${fmt1(d.recWorkPts)}), score ${d.recoveryScore}, ${pts(b.recovery)}`);
   }
@@ -422,8 +426,9 @@ function buildHowScoresCard(data) {
           under ${lr.greenMin} coasting, over ${lr.amberMax} red (spike).</p>
 
         <h4>Recovery score (0 to 100)</h4>
-        <p>Sleep ${rs.sleepWeight}: avg hours in bed / ${rs.sleepTarget} x ${rs.sleepWeight}, capped.
-          Wake feeling ${rs.wakeWeight}: avg / 5 x ${rs.wakeWeight}.
+        <p>Sleep ${rs.sleepWeight}: avg hours asleep (Fitbit) / ${rs.sleepTarget} x ${rs.sleepWeight}, capped.
+          Sleep quality ${rs.wakeWeight}: avg sleep efficiency / ${rs.efficiencyTarget}% x ${rs.wakeWeight}, capped
+          (weeks before Fitbit used wake feeling / 5).
           Recovery work ${rs.workWeight}: sauna ${rs.saunaPoints} (min / ${rc.saunaTargetMin}),
           cold ${rs.coldPoints} (sessions / ${rc.coldTargetSessions}),
           stretch ${rs.stretchPoints} (min / ${rc.stretchTargetMin}), each capped.</p>

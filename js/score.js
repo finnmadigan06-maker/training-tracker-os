@@ -106,15 +106,16 @@ function computeRecoveryScore(sleepEntries, recoveryEntries) {
   const rc = CONFIG.recovery;
 
   /* Sleep pts */
-  const logged = sleepEntries.filter(e => typeof e.hoursInBed === 'number');
+  const logged = sleepEntries.map(sleepHoursOf).filter(h => h !== null);
   const sleepPts = logged.length > 0
-    ? Math.min(w.sleepWeight, avg(logged.map(e => e.hoursInBed)) / w.sleepTarget * w.sleepWeight)
+    ? Math.min(w.sleepWeight, avg(logged) / w.sleepTarget * w.sleepWeight)
     : 0;
 
-  /* Wake feeling pts */
-  const felt = sleepEntries.filter(e => e.wakeFeeling > 0);
-  const wakePts = felt.length > 0
-    ? avg(felt.map(e => e.wakeFeeling)) / 5 * w.wakeWeight
+  /* Sleep quality pts (wakeWeight): Fitbit sleep efficiency / target, capped.
+     Weeks from before Fitbit keep their wake-feeling points, so old scores don't move. */
+  const quality = sleepEntries.map(sleepQualityOf).filter(q => q !== null);
+  const wakePts = quality.length > 0
+    ? avg(quality) * w.wakeWeight
     : 0;
 
   /* Recovery work pts */
@@ -342,16 +343,22 @@ function computeFlags(data, prevData) {
   /* --  warning flags  -- */
   if (data.nightsUnder7_5 >= 3) {
     candidates.push({ priority: 8, type: 'warning',
-      text: `${data.nightsUnder7_5} night${data.nightsUnder7_5 > 1 ? 's' : ''} under 7.5h in bed.` });
+      text: `${data.nightsUnder7_5} night${data.nightsUnder7_5 > 1 ? 's' : ''} under ${fmtHours(CONFIG.sleep.lowHoursThreshold)} of sleep.` });
   }
 
-  /* Heavy night followed by wake score <= 2 */
-  data.heavyDrinkNights.forEach(({ drinkDate, wakeDateStr, wakeFeeling }) => {
-    if (wakeFeeling <= 2) {
-      const dd = strToDate(drinkDate);
-      const wd = strToDate(wakeDateStr);
+  /* Heavy night followed by a poor night's sleep (Fitbit) or wake score <= 2 (older nights) */
+  data.heavyDrinkNights.forEach(({ drinkDate, wakeDateStr, wakeFeeling, hours, efficiency }) => {
+    const dd = strToDate(drinkDate);
+    const wd = strToDate(wakeDateStr);
+    const fitbit = efficiency !== null || !wakeFeeling;
+    const poor = fitbit
+      ? (hours !== null && hours < CONFIG.sleep.lowHoursThreshold) || (efficiency !== null && efficiency < 85)
+      : wakeFeeling <= 2;
+    if (poor) {
       candidates.push({ priority: 7, type: 'warning',
-        text: `Heavy night ${DAY_SHORT[dd.getDay()]}, wake score ${wakeFeeling} on ${DAY_SHORT[wd.getDay()]}.` });
+        text: fitbit
+          ? `Heavy night ${DAY_SHORT[dd.getDay()]}, then ${hours !== null ? fmtHours(hours) : '--'} sleep${efficiency !== null ? ` at ${efficiency}% efficiency` : ''} into ${DAY_SHORT[wd.getDay()]}.`
+          : `Heavy night ${DAY_SHORT[dd.getDay()]}, wake score ${wakeFeeling} on ${DAY_SHORT[wd.getDay()]}.` });
     }
   });
 
@@ -446,8 +453,10 @@ function findHeavyDrinkWakeLinks(weekEntries, weekSleepEntries) {
       drinkDate:   d.date,
       wakeDateStr,
       wakeFeeling: sleepEntry?.wakeFeeling || null,
+      hours:       sleepHoursOf(sleepEntry),
+      efficiency:  sleepEntry?.efficiency > 0 ? sleepEntry.efficiency : null,
     };
-  }).filter(x => x.wakeFeeling !== null);
+  }).filter(x => x.wakeFeeling !== null || x.efficiency !== null || x.hours !== null);
 }
 
 /* ----------------------------------------------------------
@@ -517,8 +526,14 @@ function scoreWeek(mondayStr, entries, { asOf, live }) {
 
   /* -- Sleep -- */
   const sleepEntries  = w.filter(e => e.type === 'sleep');
-  const nightsLogged  = sleepEntries.length;
-  const hoursArr      = sleepEntries.filter(e => e.hoursInBed > 0).map(e => e.hoursInBed);
+  const nightsLogged  = sleepEntries.filter(e => sleepHoursOf(e) !== null).length;
+  const effArr        = sleepEntries.filter(e => e.efficiency > 0).map(e => e.efficiency);
+  const avgEfficiency = effArr.length > 0 ? Math.round(avg(effArr)) : null;
+  const hrvArr        = sleepEntries.filter(e => e.hrv > 0).map(e => e.hrv);
+  const avgHrv        = hrvArr.length > 0 ? Math.round(avg(hrvArr)) : null;
+  const rhrArr        = sleepEntries.filter(e => e.restingHr > 0).map(e => e.restingHr);
+  const avgRestingHr  = rhrArr.length > 0 ? Math.round(avg(rhrArr)) : null;
+  const hoursArr      = sleepEntries.map(sleepHoursOf).filter(h => h !== null);
   const avgHoursInBed = hoursArr.length > 0 ? round2(avg(hoursArr)) : null;
   const wakeArr       = sleepEntries.filter(e => e.wakeFeeling > 0).map(e => e.wakeFeeling);
   const avgWakeFeel   = wakeArr.length > 0 ? round2(avg(wakeArr)) : null;
@@ -610,6 +625,7 @@ function scoreWeek(mondayStr, entries, { asOf, live }) {
     ratio, ratioStatus: ratioStat, baseline, baselineWeeks, weeksToBaseline,
     gymSessions, pitchSessions, cardioMinutes,
     sleepEntries, nightsLogged, avgHoursInBed, avgWakeFeeling: avgWakeFeel, nightsUnder7_5,
+    avgEfficiency, avgHrv, avgRestingHr,
     saunaMin:     rec.totalSauna,
     coldSessions: rec.totalCold,
     stretchMin:   rec.totalStretch,

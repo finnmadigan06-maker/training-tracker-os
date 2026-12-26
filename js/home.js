@@ -116,6 +116,16 @@ async function renderHome() {
     const steps = todayE.find(e => e.type === 'steps' && typeof e.steps === 'number')?.steps ?? null;
     const nut   = todayE.find(e => e.type === 'nutrition');
     const rec   = todayE.find(e => e.type === 'recovery');
+    const night = todayE.find(e => e.type === 'sleep');
+    const nightH = sleepHoursOf(night);
+    const sleepLine = night && (nightH !== null || night.restingHr || night.hrv) ? `
+        <div class="home-sleep">😴 ${[
+          nightH !== null ? `<b>${fmtHours(nightH)}</b> asleep` : '',
+          night.wakeTime ? `up ${fmtTime(night.wakeTime)}` : '',
+          night.efficiency ? `${night.efficiency}%` : '',
+          night.restingHr ? `RHR ${night.restingHr}` : '',
+          night.hrv ? `HRV ${Math.round(night.hrv)}` : '',
+        ].filter(Boolean).join(' · ')}</div>` : '';
     const sessions = pd.items.length
       ? pd.items.map(i => `<span class="plan-item st-${i.status}">${PLAN_ICON[i.status]}${i.label}</span>`).join('')
       : `<span class="plan-item plan-rest">${plan ? 'Rest day' : 'No plan yet'}</span>`;
@@ -159,6 +169,7 @@ async function renderHome() {
           <span class="plan-type type-${pd.dayType}">${pd.dayType === 'hard' ? 'H' : 'L'}</span>
         </div>
         <div class="home-sessions">${sessions}</div>
+        ${sleepLine}
         <div class="mini-row">
           ${miniBar('Steps', steps, t.steps, '')}
           ${miniBar('Calories', nut ? nut.calories : null, calorieTarget(pd.dayType), '', false)}
@@ -195,7 +206,6 @@ async function renderHome() {
 
       <div class="quick-row">
         <button class="quick" data-quick="weight"><span>⚖️</span>Weight</button>
-        <button class="quick" data-quick="wake"><span>😴</span>Wake</button>
         <button class="quick" data-quick="monster"><span>🥤</span>Monster</button>
         <button class="quick" data-quick="session"><span>🏋️</span>Session</button>
         <button class="quick" data-quick="diet"><span>🍺</span>Drink/food</button>
@@ -242,7 +252,7 @@ function attachHomeHandlers(body) {
 
   body.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
     _selectedDate = today;   /* quick log is always for today */
-    ({ weight: quickWeight, wake: quickWake, monster: quickMonster, session: quickSession, diet: quickDiet, kcal: quickKcal })[b.dataset.quick]();
+    ({ weight: quickWeight, monster: quickMonster, session: quickSession, diet: quickDiet, kcal: quickKcal })[b.dataset.quick]();
   }));
 }
 
@@ -268,20 +278,6 @@ function quickWeight() {
       await addEntry({ date: todayStr(), type: 'bodyweight', kg: Math.round(kg * 10) / 10 });
       closeModal(); showToast(`${kg} kg saved.`); renderHome();
     } });
-}
-
-function quickWake() {
-  const c = document.createElement('div');
-  c.innerHTML = `<div class="wake-grid">${[1, 2, 3, 4, 5].map(n =>
-    `<button class="tile" data-feel="${n}" style="align-items:center;text-align:center;"><div class="tile-label mono">${n}</div><div class="tile-sub">${WAKE_LABELS[n]}</div></button>`).join('')}</div>
-    <p class="form-sublabel" style="margin-top:10px;">Bed and wake times go on the Sleep tab.</p>`;
-  openModal({ title: 'Wake feeling', content: c });
-  c.querySelectorAll('[data-feel]').forEach(b => b.addEventListener('click', async () => {
-    const today = todayStr();
-    const existing = (await getEntriesByDateAndType(today, 'sleep'))[0] || { id: `sleep-${today}`, date: today, type: 'sleep' };
-    await putEntry({ ...existing, wakeFeeling: +b.dataset.feel });
-    closeModal(); showToast(`Wake feeling ${b.dataset.feel} saved.`); renderHome();
-  }));
 }
 
 function quickMonster() {

@@ -219,7 +219,7 @@ function ensureWallBallGoal() {
 /* ----------------------------------------------------------
    Init: open DB, sign in and sync with the cloud, then show Today
    ---------------------------------------------------------- */
-openDB()
+if (!fitbitReturnWithoutSession()) openDB()
   .then(() => cloudStart())
   .then(() => ensureWallBallGoal())
   .then(() => migrateWeeklySteps())
@@ -229,6 +229,7 @@ openDB()
     const locked = await lockWeekPhases().catch(err => { console.warn('Phase lock skipped:', err); return 0; });
     if (locked) console.log(`Saved the phase for ${locked} finished week${locked > 1 ? 's' : ''}.`);
     showScreen('home');
+    fitbitStart();
     return offerMatchDefaultsUpdate()
       .catch(err => console.warn('Match defaults update skipped:', err));
   })

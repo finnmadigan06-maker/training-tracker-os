@@ -195,8 +195,8 @@ function lateCaffeineInsight(entries, today = todayStr()) {
   }
   const sum = list => ({
     n:    list.length,
-    wake: avgOrNull(list.filter(s => s.wakeFeeling > 0).map(s => s.wakeFeeling)),
-    bed:  avgOrNull(list.filter(s => s.hoursInBed > 0).map(s => s.hoursInBed)),
+    eff:  avgOrNull(list.filter(s => s.efficiency > 0).map(s => s.efficiency)),
+    bed:  avgOrNull(list.map(sleepHoursOf).filter(h => h !== null)),
   });
   return { ready: true, days, late: sum(groups.late), none: sum(groups.none) };
 }
@@ -350,10 +350,10 @@ function lateInsightHtml(ins) {
   if (!ins.ready) {
     return `<p>Shows once you have ${MONSTER_INSIGHT_DAYS} days of data (${ins.days} so far).</p>`;
   }
-  const f = g => `${g.wake === null ? '--' : g.wake.toFixed(1)} / ${g.bed === null ? '--' : fmtHours(g.bed)}`;
-  return `<p>Days with a can after 2pm: avg wake feeling ${f(ins.late)}.
+  const f = g => `${g.bed === null ? '--' : fmtHours(g.bed)} asleep${g.eff === null ? '' : `, ${Math.round(g.eff)}% efficiency`}`;
+  return `<p>Days with a can after 2pm: ${f(ins.late)}.
     Days without: ${f(ins.none)}.</p>
-    <p class="goal-note" style="margin:0;">Wake feeling / time in bed the next morning.
+    <p class="goal-note" style="margin:0;">Sleep that night (Fitbit).
       ${ins.late.n} night${ins.late.n === 1 ? '' : 's'} with, ${ins.none.n} without.</p>`;
 }
 

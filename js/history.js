@@ -245,7 +245,7 @@ function buildTrendsView(weeks) {
   const charts = [
     { label: 'Week Score',       vals: recent.map(w => w.isComplete ? w.weekScore : null), max: 100, unit: '' },
     { label: 'Total load',       vals: recent.map(w => w.totalLoad),   max: null, unit: '' },
-    { label: 'Avg time in bed',  vals: recent.map(w => w.avgHoursInBed), max: 10, unit: 'h',
+    { label: 'Avg sleep',        vals: recent.map(w => w.avgHoursInBed), max: 10, unit: 'h',
       low: CONFIG.sleep.lowHoursThreshold },
     { label: 'Takeaway Damage',  vals: recent.map(w => w.takeawayDamage), max: null, unit: '',
       lowerGood: true },
