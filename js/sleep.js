@@ -151,7 +151,7 @@ function buildSleepChart(sleepEntries) {
   }
 
   const maxH  = 10;
-  const target = CONFIG.sleep.targetHours;
+  const target = CONFIG.recoveryScore.sleepTarget;
   const low    = CONFIG.sleep.lowHoursThreshold;
 
   const cols = days.map(date => {

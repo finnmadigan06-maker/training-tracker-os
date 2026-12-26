@@ -426,7 +426,8 @@ function buildHowScoresCard(data) {
           under ${lr.greenMin} coasting, over ${lr.amberMax} red (spike).</p>
 
         <h4>Recovery score (0 to 100)</h4>
-        <p>Sleep ${rs.sleepWeight}: avg hours asleep (Fitbit) / ${rs.sleepTarget} x ${rs.sleepWeight}, capped.
+        <p>Sleep ${rs.sleepWeight}: avg hours asleep (Fitbit) / ${rs.sleepTarget} x ${rs.sleepWeight}, capped
+          (nights typed before Fitbit: hours in bed / ${rs.legacySleepTarget || 8}).
           Sleep quality ${rs.wakeWeight}: avg sleep efficiency / ${rs.efficiencyTarget}% x ${rs.wakeWeight}, capped
           (weeks before Fitbit used wake feeling / 5).
           Recovery work ${rs.workWeight}: sauna ${rs.saunaPoints} (min / ${rc.saunaTargetMin}),

@@ -296,7 +296,7 @@ function buildScoreCard() {
     ${sRow('Zero score at (pts)', '', 'dietScore.drinksRedMin', d.drinksRedMin, 1, 50)}
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">Sleep</div>
     ${sRow('Low hours threshold', 'hours asleep (bar goes orange below this)', 'sleep.lowHoursThreshold', sl.lowHoursThreshold, 4, 10, false, '', 0.5)}
-    ${sRow('Sleep target', 'hours asleep (chart line)', 'sleep.targetHours', sl.targetHours, 4, 12, false, '', 0.5)}
+    ${sRow('Sleep target', 'hours asleep (full sleep points, chart line)', 'recoveryScore.sleepTarget', CONFIG.recoveryScore.sleepTarget, 4, 12, false, '', 0.5)}
     ${sRow('Sleep efficiency target', '% asleep while in bed (full sleep-quality points)', 'recoveryScore.efficiencyTarget', CONFIG.recoveryScore.efficiencyTarget, 50, 100, true)}
     <div style="font-size:12px;color:var(--text-secondary);padding-top:10px;">Body score thresholds are under Phase schedule.</div>`);
 }

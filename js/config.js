@@ -114,7 +114,8 @@ const DEFAULT_CONFIG = {
     sleepWeight:    65,
     wakeWeight:     20,
     workWeight:     15,
-    sleepTarget:    8,    /* hours asleep (Fitbit) */
+    sleepTarget:    7.5,  /* hours asleep (Fitbit) */
+    legacySleepTarget: 8, /* nights typed in before Fitbit: hours in bed */
     efficiencyTarget: 90, /* % asleep while in bed; wakeWeight now scores this */
     saunaPoints:    5,
     coldPoints:     5,
@@ -168,7 +169,7 @@ const DEFAULT_CONFIG = {
 
   sleep: {
     lowHoursThreshold: 7.5,
-    targetHours:       8,
+    targetHours:       7.5,
   },
 
   backup: {
@@ -220,8 +221,8 @@ function loadConfig() {
   try {
     const stored = localStorage.getItem('tt_config');
     if (!stored) return deepClone(DEFAULT_CONFIG);
-    return migrateShooting14(migrateLifeOsV1(migrateBodyWeightSettings(
-      migrateMatchSettings(deepMerge(deepClone(DEFAULT_CONFIG), JSON.parse(stored))))));
+    return migrateFitbitV2(migrateShooting14(migrateLifeOsV1(migrateBodyWeightSettings(
+      migrateMatchSettings(deepMerge(deepClone(DEFAULT_CONFIG), JSON.parse(stored)))))));
   } catch {
     return deepClone(DEFAULT_CONFIG);
   }
@@ -280,6 +281,20 @@ function migrateShooting14(cfg) {
   if (cfg.migrations.shooting14) return cfg;
   if (cfg.weeklyChecks.shooting.max === 10) cfg.weeklyChecks.shooting.max = 14;
   cfg.migrations.shooting14 = true;
+  localStorage.setItem('tt_config', JSON.stringify(cfg));
+  return cfg;
+}
+
+/* v2 (Fitbit): sleep target 7.5h asleep, efficiency target 90% (Finn, 2026-12-26) */
+function migrateFitbitV2(cfg) {
+  cfg.migrations = cfg.migrations || {};
+  if (cfg.migrations.fitbitV2) return cfg;
+  cfg.recoveryScore.sleepTarget = 7.5;
+  cfg.recoveryScore.legacySleepTarget = 8;
+  cfg.recoveryScore.efficiencyTarget = 90;
+  cfg.sleep.targetHours = 7.5;
+  if (cfg.targets) delete cfg.targets.phoneAway;
+  cfg.migrations.fitbitV2 = true;
   localStorage.setItem('tt_config', JSON.stringify(cfg));
   return cfg;
 }

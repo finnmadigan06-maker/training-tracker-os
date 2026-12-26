@@ -106,9 +106,16 @@ function computeRecoveryScore(sleepEntries, recoveryEntries) {
   const rc = CONFIG.recovery;
 
   /* Sleep pts */
-  const logged = sleepEntries.map(sleepHoursOf).filter(h => h !== null);
+  /* Each night vs its target: Fitbit nights vs hours asleep (sleepTarget),
+     nights typed before Fitbit vs hours in bed (legacySleepTarget), so old scores don't move */
+  const logged = sleepEntries.map(e => {
+    const h = sleepHoursOf(e);
+    if (h === null) return null;
+    const t = typeof e.hoursAsleep === 'number' && e.hoursAsleep > 0 ? w.sleepTarget : (w.legacySleepTarget || 8);
+    return h / t;
+  }).filter(f => f !== null);
   const sleepPts = logged.length > 0
-    ? Math.min(w.sleepWeight, avg(logged) / w.sleepTarget * w.sleepWeight)
+    ? Math.min(w.sleepWeight, avg(logged) * w.sleepWeight)
     : 0;
 
   /* Sleep quality pts (wakeWeight): Fitbit sleep efficiency / target, capped.
