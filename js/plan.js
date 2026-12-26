@@ -334,7 +334,9 @@ function bindWeekEditor(root, days, onChange) {
 }
 
 /* Next week's plan (Sunday): starts from the default week */
-function openWeekPlanner(monday, rerender) {
+/* Week planner body; used in the popup and inline on the Sunday review.
+   Returns { confirm() } so a caller can confirm what's on screen. */
+function mountWeekPlanner(c, monday, { onConfirmed, showConfirm = true } = {}) {
   const existing = getPlan(monday);
   const base = existing || planFromTemplate(monday);
   const days = weekDays(monday).map(date => {
@@ -343,35 +345,39 @@ function openWeekPlanner(monday, rerender) {
   });
   const countOf = () => days.reduce((n, d) => n + d.s.filter(k => PLAN_TYPES[k]?.counts).length, 0);
 
-  const c = document.createElement('div');
   c.innerHTML = `
     <p class="text-secondary" style="font-size:13px;margin-bottom:10px;">
       ${existing?.confirmed ? 'Confirmed. You can still change it until Monday.' : 'Filled in from your default week. Tweak it, then confirm.'}</p>
-    <div id="wp-editor"></div>
-    <div style="font-size:13px;margin-top:10px;" id="wp-count"></div>
+    <div class="wp-editor"></div>
+    <div style="font-size:13px;margin-top:10px;" class="wp-count"></div>
     <div class="btn-group mt-12">
-      <button class="btn btn-secondary btn-full" id="wp-reset">Reset to default</button>
-      <button class="btn btn-primary btn-full" id="wp-confirm">Confirm plan</button>
+      <button class="btn btn-secondary btn-full wp-reset">Reset to default</button>
+      ${showConfirm ? '<button class="btn btn-primary btn-full wp-confirm">Confirm plan</button>' : ''}
     </div>`;
-  openModal({ title: `Plan: week of ${fmtDate(monday)}`, content: c });
 
-  const showCount = () => { c.querySelector('#wp-count').innerHTML = `<b class="mono">${countOf()}</b> sessions count towards the week (abs and wall ball not included).`; };
-  bindWeekEditor(c.querySelector('#wp-editor'), days, showCount);
+  const showCount = () => { c.querySelector('.wp-count').innerHTML = `<b class="mono">${countOf()}</b> sessions count towards the week (abs and wall ball not included).`; };
+  bindWeekEditor(c.querySelector('.wp-editor'), days, showCount);
   showCount();
-  c.querySelector('#wp-reset').addEventListener('click', () => {
+  c.querySelector('.wp-reset').addEventListener('click', () => {
     const t = planFromTemplate(monday);
     days.forEach(d => { d.s = [...t.days[d.id].s]; });
-    bindWeekEditor(c.querySelector('#wp-editor'), days, showCount);
+    bindWeekEditor(c.querySelector('.wp-editor'), days, showCount);
     showCount();
   });
-  c.querySelector('#wp-confirm').addEventListener('click', () => {
+  const confirm = () => {
     const plan = { days: {}, confirmed: new Date().toISOString() };
     days.forEach(d => { plan.days[d.id] = { ...planDayRec(existing, d.id), s: d.s }; });
     savePlan(monday, plan);
-    closeModal();
-    showToast('Plan confirmed.', 'success');
-    rerender();
-  });
+    return plan;
+  };
+  c.querySelector('.wp-confirm')?.addEventListener('click', () => { confirm(); onConfirmed?.(); });
+  return { confirm };
+}
+
+function openWeekPlanner(monday, rerender) {
+  const c = document.createElement('div');
+  openModal({ title: `Plan: week of ${fmtDate(monday)}`, content: c });
+  mountWeekPlanner(c, monday, { onConfirmed: () => { closeModal(); showToast('Plan confirmed.', 'success'); rerender(); } });
 }
 
 /* ----------------------------------------------------------

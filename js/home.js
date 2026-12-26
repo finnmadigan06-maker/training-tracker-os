@@ -119,6 +119,8 @@ async function renderHome() {
     const rec   = todayE.find(e => e.type === 'recovery');
     const night = todayE.find(e => e.type === 'sleep');
     const recLight = _homeRecLight = await loadRecoveryLight(today);
+    const reviewWeek = reviewPromptWeek();
+    const rule = currentWeekRule();
     const nightH = sleepHoursOf(night);
     const sleepLine = night && (nightH !== null || night.restingHr || night.hrv) ? `
         <div class="home-sleep">😴 ${[
@@ -164,6 +166,14 @@ async function renderHome() {
           <b>Yesterday slipped.</b> Today is a normal reset day: train, meal prep only, lights out on time.
           <div class="nmt-why">${flag.reasons.join(' · ')}${flag.twice ? ' · <b>2 days in a row</b>' : ''}</div>
         </div>` : ''}
+
+      ${reviewWeek ? `
+        <button class="card rv-prompt" data-open-review="${reviewWeek}">
+          <span class="rv-prompt-ico">📝</span>
+          <span><b>Sunday review</b><br><span class="text-secondary">Week of ${fmtDate(reviewWeek)}: 3 one-liners + plan next week</span></span>
+          <span class="rv-prompt-go">›</span>
+        </button>` : ''}
+      ${rule ? `<div class="rv-rule">📌 <b>This week's rule:</b> ${escapeHtml(rule)}</div>` : ''}
 
       <div class="card home-card">
         <div class="home-head">
@@ -253,6 +263,7 @@ function attachHomeHandlers(body) {
     renderHome();
   }));
 
+  body.querySelector('[data-open-review]')?.addEventListener('click', e => openSundayReview(e.currentTarget.dataset.openReview));
   body.querySelector('[data-recovery]')?.addEventListener('click', () => openRecoverySheet(_homeRecLight));
   body.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
     _selectedDate = today;   /* quick log is always for today */

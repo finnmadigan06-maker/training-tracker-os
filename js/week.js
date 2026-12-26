@@ -26,6 +26,8 @@ async function renderWeek() {
     grid.insertAdjacentHTML('beforeend', monsterTileHtml(data.mondayStr));
     frag.appendChild(grid);
     frag.appendChild(buildWeeklyChecksCard(data.mondayStr));
+    const rvCard = buildWeekReviewCard(data.mondayStr);
+    if (rvCard) frag.appendChild(rvCard);
     frag.appendChild(buildDailyChart(data, data.prevWeek));
     frag.appendChild(buildCategoryChart(data));
     if (data.flags.length) frag.appendChild(buildFlagsCard(data));

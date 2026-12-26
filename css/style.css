@@ -1534,3 +1534,24 @@ button.phase-badge:active { opacity: 0.75; }
 .pace-chip { flex: none; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
 .pace-on { color: var(--green); }
 .pace-off { color: var(--orange); }
+.rv-title { font-size: 17px; font-weight: 700; margin-bottom: 2px; }
+.rv-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--card-border); }
+.rv-row:last-child { border-bottom: none; }
+.rv-mark { flex: none; width: 20px; text-align: center; font-weight: 800; color: var(--text-secondary); }
+.rv-ok { color: var(--green); }
+.rv-miss { color: var(--orange); }
+.rv-main { flex: 1; min-width: 0; }
+.rv-label { font-size: 14px; font-weight: 600; }
+.rv-sub { font-size: 11px; color: var(--text-secondary); margin-top: 1px; }
+.rv-val { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+.rv-val b { font-size: 14px; }
+.rv-val span { font-size: 11px; color: var(--text-secondary); }
+.rv-q { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 6px; }
+.rv-q:first-of-type { margin-top: 0; }
+.rv-saved { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; font-size: 14px; }
+.rv-saved span { font-size: 12px; color: var(--text-secondary); }
+.rv-prompt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; font-size: 13px; color: var(--text);
+  cursor: pointer; border: 1px solid var(--accent); }
+.rv-prompt-ico { font-size: 22px; }
+.rv-prompt-go { margin-left: auto; font-size: 22px; color: var(--accent); }
+.rv-rule { font-size: 13px; padding: 8px 12px; margin: 0 0 12px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--card-border); }
