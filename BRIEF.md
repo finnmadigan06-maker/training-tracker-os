@@ -57,7 +57,7 @@ The OS is a superset of the current app (in this folder). **Every feature below 
 ## 5. Home screen (one phone screen, no scrolling)
 Top to bottom:
 1. **Never-miss-twice flag** (only shows when triggered): "Yesterday slipped. Today is a normal reset day: train, meal prep only, lights out on time."
-2. **Today:** the planned session; live progress for steps, calories and protein against today's targets; a sauna or ice bath tick.
+2. **Today:** the planned session; last night's sleep and the recovery light; live progress for steps, calories and protein against today's targets; a sauna or ice bath tick.
 3. **This week: 5 KPI bars**
    - Sessions: x / 7
    - 5:30 wakes: x / 5 (weekdays)
@@ -66,9 +66,9 @@ Top to bottom:
    - Fatigued shooting score (from Saturday's test)
 4. **This month: one strip:** Bronco, bench/squat top sets and money total, each as current vs target.
 5. **Countdown:** the next goal, its date and the days left.
-6. **Quick-log row:** morning weight, wake feeling (1 to 5), Monster can (one tap, timestamped; before/after 2pm is worked out from the time), session type + RPE, drinks or takeaway (planned / unplanned), and **tonight's calories + protein** (two number fields, typed from MyFitnessPal before bed until the sync arrives in v3).
+6. **Quick-log row:** morning weight, Monster can (one tap, timestamped; before/after 2pm is worked out from the time), session type + RPE, drinks or takeaway (planned / unplanned), and **tonight's calories + protein** (two number fields, typed from MyFitnessPal before bed until the sync arrives in v3).
 
-Until the integrations exist, steps and sleep are typed in, as they are today. Once v2 arrives they fill in automatically.
+Steps and sleep fill in automatically from Fitbit (v2); typing them is only a fallback.
 
 A recovery warning (see section 8) only appears on the home screen when something is off.
 
@@ -87,9 +87,8 @@ The flag clears after one clean day.
 | Protein | 160 g |
 | Steps | 12,000 a day |
 | Wake | 5:30 weekdays |
-| Phone away | 10:00pm |
 | Monsters | 14 or fewer a week |
-| Emergency fund | €250 a week |
+| Emergency fund | €250 a week, building to €6,000 |
 | Weight | about 71 kg by around Mar 1 (Cut 2) |
 | Bench | 110 kg (current PR 107.5) |
 | Bronco | beat 4:56 |
@@ -98,25 +97,40 @@ The flag clears after one clean day.
 Every page shows **current vs goal in big numbers**, plus a chart with a toggle for **12 weeks / 1 year / all time**, and the full entry list underneath.
 - **Body:** weight (daily entries, weekly averages, full history), waist, phase, progress photos (link only).
 - **Training:** sessions, type, minutes, RPE, load (minutes x RPE), weekly totals. Top sets only for the lifts. Full sets and reps stay in Hevy.
-- **Sleep & recovery:** bed and wake times, sleep duration, resting HR, HRV. Recovery light: green / amber.
-- **Metrics:** tests (Bronco, sprints, single-leg broad jump, bench, squat, RDL) and skill scores (win-curl-shoot /10, 15 easy points /15, bad-side wall ball).
+- **Sleep & recovery:** all from Fitbit (nothing typed): sleep start and wake times, hours asleep, sleep efficiency, resting HR, HRV, skin temperature. Recovery light: green / amber.
+- **Metrics:** tests (Bronco, sprints, single-leg broad jump, bench, squat, RDL) and skill scores (win-curl-shoot /10, 15 easy points /15, bad-side wall ball). Any goal set on a metric also shows on that metric's card (the goal is stored once, see Goals).
 - **Matches:** each game assigned to a team/grade (e.g. Junior A football league, U21 B football). It records score, personal ratings and pre-match inputs (sleep, carb load, Monster timing), and shows totals and averages per grade. Later, an AI one-liner links the inputs to the performance.
-- **Season:** the season's goals, the 5 weekly KPIs, the 3 monthly KPIs and week-by-week history.
-- **Money:** € saved and side income each week, plus the running total.
+- **Goals (replaces the Season page):** one page with the season's goals and every active goal, each with progress and an on-pace status. Goals are stored once; the same goal also appears on its own metric card on the Metrics page.
+- **Money:** all money data lives only in Supabase, behind login (never in the public repo or a file).
+  - **Emergency fund:** progress to €6,000, the date I'll reach it at the current pace, and a "what if +€50/week" line showing the earlier date.
+  - **Side income:** each entry has a date, amount, source and hours (optional). Source is a dropdown of saved sources with "+ Add new source" at the bottom; sources are editable and deletable in Settings. Starting list: Astro Series, Cash pub job, Haulage, Racket stringing, Other.
+    - A bar chart of income by source for the selected period (this month / this season / all time).
+    - € per hour by source, where hours were logged.
+    - The weekly side income total against the weekly target, plus the running total.
+  - **Net worth:** a monthly snapshot with a manual balance per account, charted over time.
 - **Weekly review (Sunday):** pre-filled with the week's numbers, plus my review questions.
 
 ## 9. Features that drive decisions
 1. **On-pace line:** projects weight and Bronco to the target date at the current rate.
 2. **"This time last year":** shows the same metric from a year ago next to today's.
 3. **PB alerts:** a new best on a lift or test gets flagged and saved to history automatically.
-4. **Recovery light:** amber if resting HR is clearly above my baseline, or HRV clearly below it, for 2+ mornings.
+4. **Recovery light:** a 14-day rolling baseline for resting HR and HRV from the Fitbit data. Green or amber each morning on the home screen; amber if resting HR is clearly above my baseline, or HRV clearly below it, for 2+ mornings. Shows "building baseline" until there are 14 days of data.
+5. **Flags before AI:** simple rule-based flags come first (like the never-miss-twice flag and the recovery light). The AI layer builds on them later.
 
 ## 10. Build order (layers; ship each one before starting the next)
-- **v1, by Jan 4 (about 8 to 10 hours):** Supabase plus migration (with everything in section 3 still working), home screen, quick-log including manual daily calories + protein, flag, targets in Settings, Body and Training pages with history.
-- **v2, around February:** Fitbit sync through the **Google Health API** (the Fitbit Web API was replaced by it). It pulls steps, sleep and wake times, resting HR, HRV, skin temp and workout HR. The API scopes are "Restricted": check whether a personal-use app on my own account can run in testing mode. Sleep and wake KPIs then fill in automatically.
-- **v3:** MyFitnessPal daily totals (calories, protein, carbs, fat) arrive automatically and replace the manual fields from v1. Investigate whether MFP syncs to Fitbit / Google Health and can be read from there. If not, the manual fields stay.
-- **v4:** Metrics, Matches, Season and Money pages, the weekly review and the on-pace/last-year/PB features.
-- **v5 (last):** an AI chat in the corner that answers using a summary of my data, through a serverless function holding the API key.
+- **v1 (done, Dec 2026):** Supabase plus migration (with everything in section 3 still working), home screen, quick-log including manual daily calories + protein, flag, targets in Settings, Body and Training pages with history.
+- **v2 Fitbit (done, Dec 2026):** sync through the **Google Health API** (the Fitbit Web API was replaced by it), via a Supabase Edge Function. It pulls steps, sleep and wake times, hours asleep, sleep efficiency, resting HR, HRV and skin temp. Sleep, wake and steps fill in automatically; manual entry is a hidden fallback. Phone-away time and wake feeling were removed. Workout HR (avg HR + zone minutes per session, a suggested RPE, and a mismatch note; RPE stays the load input) waits until real sessions show what the Fitbit records.
+
+Then, in this order:
+1. **Recovery light** (section 9).
+2. **Body page** (section 8).
+3. **Sunday review + planning:** the weekly review pre-filled with the week's numbers, together with planning next week.
+4. **Metrics + Goals pages** (section 8).
+5. **Money page** (section 8).
+6. **MyFitnessPal via an iPhone Shortcut:** MFP writes to Apple Health; a Shortcut automation at 9:30pm reads that day's calories and protein and posts them to a Supabase Edge Function. Timeboxed to 2 hours. The manual calories + protein fields stay as the fallback.
+7. **AI layer (last):** rule-based flags come first (already in place by then), then an AI read of the weekly review, AI one-liners on matches, and an AI chat in the corner. All through a serverless function holding the API key.
+
+Matches, on-pace lines, "this time last year" and PB alerts slot in alongside the pages they belong to.
 
 ## 11. Out of scope (don't build)
 - A to-do list (I use paper)
@@ -125,7 +139,7 @@ Every page shows **current vs goal in big numbers**, plus a chart with a toggle 
 - Fitbit's calories-burned number
 - Sleep stages (REM etc.) as a headline number
 - Stock or trading tracking
-- Mood scores beyond wake feeling
+- Mood scores (wake feeling was dropped too, Fitbit covers sleep)
 
 ## 12. How to work with me
 - Explain decisions in plain English first. I'm not a developer.
