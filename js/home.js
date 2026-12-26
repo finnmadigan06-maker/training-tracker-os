@@ -98,6 +98,7 @@ function miniBar(label, cur, target, unit, goodWhenOver = true) {
     </div>`;
 }
 
+let _homeRecLight = null;
 async function renderHome() {
   const body = document.getElementById('home-body');
   try {
@@ -117,6 +118,7 @@ async function renderHome() {
     const nut   = todayE.find(e => e.type === 'nutrition');
     const rec   = todayE.find(e => e.type === 'recovery');
     const night = todayE.find(e => e.type === 'sleep');
+    const recLight = _homeRecLight = await loadRecoveryLight(today);
     const nightH = sleepHoursOf(night);
     const sleepLine = night && (nightH !== null || night.restingHr || night.hrv) ? `
         <div class="home-sleep">😴 ${[
@@ -170,6 +172,7 @@ async function renderHome() {
         </div>
         <div class="home-sessions">${sessions}</div>
         ${sleepLine}
+        ${recoveryPillHtml(recLight)}
         <div class="mini-row">
           ${miniBar('Steps', steps, t.steps, '')}
           ${miniBar('Calories', nut ? nut.calories : null, calorieTarget(pd.dayType), '', false)}
@@ -250,6 +253,7 @@ function attachHomeHandlers(body) {
     renderHome();
   }));
 
+  body.querySelector('[data-recovery]')?.addEventListener('click', () => openRecoverySheet(_homeRecLight));
   body.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
     _selectedDate = today;   /* quick log is always for today */
     ({ weight: quickWeight, monster: quickMonster, session: quickSession, diet: quickDiet, kcal: quickKcal })[b.dataset.quick]();

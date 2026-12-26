@@ -75,6 +75,15 @@ const DEFAULT_CONFIG = {
     saunaTickMin:    10,   /* one tap on Home's Sauna tick logs this */
   },
 
+  /* Recovery light (Fitbit): each morning vs the previous 14 mornings */
+  recoveryLight: {
+    baselineDays: 14,      /* mornings in the baseline */
+    lookbackDays: 30,      /* how far back to look for them */
+    rhrUpBpm:     5,       /* off if resting HR is this far above baseline */
+    hrvDownPct:   15,      /* off if HRV is this % below baseline */
+    mornings:     2,       /* amber after this many off mornings in a row */
+  },
+
   takeaway: {
     tiers: {
       heavy:  { label: 'Heavy',  points: 3 },
