@@ -27,9 +27,49 @@ function bigStat(value, label, sub = '') {
 /* ----------------------------------------------------------
    Body
    ---------------------------------------------------------- */
+
+/* Trend of the last 4 weekly averages: kg per week (least squares). null if < 3 weeks */
+function weeklyTrend(weekly) {
+  const pts = weekly.slice(-4);
+  if (pts.length < 3) return null;
+  const xs = pts.map(p => daysDiff(pts[0].x, p.x) / 7), ys = pts.map(p => p.y);
+  const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
+  const sxx = xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+  return sxx ? xs.reduce((s, x, k) => s + (x - mx) * (ys[k] - my), 0) / sxx : null;
+}
+
+/* Where the weight goes at the current pace, vs the goal and its date */
+function weightPace(weekly, t, today) {
+  const rate = weeklyTrend(weekly);
+  const last = weekly[weekly.length - 1];
+  if (rate === null || !last) return null;
+  const weeksLeft = daysDiff(today, t.weightBy) / 7;
+  const toGo = last.y - t.weightKg;
+  const atDate = last.y + rate * (daysDiff(last.x, t.weightBy) / 7);
+  const reachDate = toGo <= 0 ? today : rate < 0 ? addDays(last.x, Math.ceil(toGo / -rate * 7)) : null;
+  return { rate, last, weeksLeft, atDate, reachDate,
+    need: weeksLeft > 0 ? toGo / weeksLeft : null,
+    onPace: toGo <= 0 || (reachDate !== null && reachDate <= t.weightBy) };
+}
+
+/* Phase now, and the next change */
+function phaseTimeline(today) {
+  const sched = (CONFIG.phases.schedule || []).slice().sort((a, b) => a.start < b.start ? -1 : 1);
+  const name = (p, k) => {
+    const same = sched.filter(x => x.phase === p.phase);
+    const n = same.indexOf(p) + 1;
+    return `${PHASES[p.phase] || p.phase}${same.length > 1 && p.phase === 'cut' ? ` ${n}` : ''}`;
+  };
+  const cur = sched.filter(p => p.start <= today).pop() || null;
+  const next = sched.find(p => p.start > today) || null;
+  return { cur: cur && name(cur), next: next && { name: name(next), start: next.start, days: daysDiff(today, next.start) } };
+}
+
+const signed = (v, d = 2) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(d)}`;
+
 async function renderBody() {
   const body = document.getElementById('body-body');
-  const today = todayStr(), t = CONFIG.targets;
+  const today = todayStr(), t = CONFIG.targets, monday = weekStartStr(today);
   const weighs = (await getEntriesByType('bodyweight')).filter(e => e.kg > 0).sort((a, b) => a.date < b.date ? -1 : 1);
   const from = rangeStart(_bodyRange, weighs[0]?.date);
   const inRange = weighs.filter(e => e.date >= from);
@@ -38,51 +78,97 @@ async function renderBody() {
   const byWeek = {};
   weighs.forEach(e => { (byWeek[weekStartStr(e.date)] = byWeek[weekStartStr(e.date)] || []).push(e.kg); });
   const weekly = Object.keys(byWeek).sort().map(m => ({ x: m, y: byWeek[m].reduce((a, b) => a + b, 0) / byWeek[m].length }));
-  const thisW = weekly.find(w => w.x === weekStartStr(today));
-  const lastW = weekly.find(w => w.x === addWeeks(weekStartStr(today), -1));
+  const thisW = weekly.find(w => w.x === monday);
+  const lastW = weekly.find(w => w.x === addWeeks(monday, -1));
   const current = thisW?.y ?? weighs[weighs.length - 1]?.kg ?? null;
   const toGo = current !== null ? Math.round((current - t.weightKg) * 10) / 10 : null;
   const days = daysDiff(today, t.weightBy);
+  const dW = thisW && lastW ? thisW.y - lastW.y : null;
+  const dWok = dW !== null && dW <= -0.25 && dW >= -0.5;
 
-  /* Waist, phase */
+  const pace = weightPace(weekly, t, today);
+  const ph = phaseTimeline(today);
+
+  /* Waist (weekly checks) */
   const weeks = loadWeeks();
   const waists = Object.keys(weeks).filter(m => typeof weeks[m].waist === 'number').sort();
-  const phase = weekPhaseInfo ? weekPhaseInfo(weekStartStr(today)) : null;
 
+  /* Chart runs to the goal date while it's ahead, so the pace line shows */
+  const chartTo = pace && days > 0 ? t.weightBy : today;
   const chart = weightChart({
     daily: inRange.map(e => ({ x: e.date, y: e.kg })),
     weekly: weekly.filter(w => w.x >= weekStartStr(from)),
-    goal: { y: t.weightKg, label: `${t.weightKg} kg goal` }, from, to: today,
+    goal: { y: t.weightKg, label: `${t.weightKg} kg goal` }, from, to: chartTo,
+    projection: pace && days > 0 ? { from: { x: pace.last.x, y: pace.last.y }, to: { x: t.weightBy, y: pace.atDate } } : null,
   });
 
-  /* Entry list: newest first, grouped by week with the average */
+  const paceHtml = pace ? `
+    <div class="pace-box">
+      <span class="pace-chip ${pace.onPace ? 'pace-on' : 'pace-off'}">${pace.onPace ? '✓ On pace' : '▲ Behind'}</span>
+      <span>Trend ${signed(pace.rate)} kg/week (last 4 weeks).
+      ${toGo <= 0 ? 'Goal reached.' : pace.reachDate
+        ? `At this rate: ${fmt1(t.weightKg)} kg by <b>${fmtDate(pace.reachDate)}</b>.`
+        : `At this rate: <b>${pace.atDate.toFixed(1)} kg</b> on ${fmtDate(t.weightBy)}.`}
+      ${pace.need !== null && toGo > 0 ? ` Needed: ${signed(-pace.need)} kg/week.` : ''}</span>
+    </div>` : '<div class="pace-box"><span class="text-secondary">Pace shows after 3 weeks of weigh-ins.</span></div>';
+
+  /* Entry list: newest first, grouped by week with the average and the change */
   const listWeeks = Object.keys(byWeek).filter(m => m >= weekStartStr(from)).sort().reverse();
   const list = listWeeks.map(m => {
     const avgKg = weekly.find(w => w.x === m).y;
+    const prev = weekly.find(w => w.x === addWeeks(m, -1));
     const rows = weighs.filter(e => weekStartStr(e.date) === m).sort((a, b) => a.date < b.date ? 1 : -1).map(e => `
       <div class="entry-row"><span>${fmtDate(e.date)}</span><b class="mono">${e.kg} kg</b>
         <button class="icon-btn entry-del" data-del-weigh="${e.id}" aria-label="Delete">×</button></div>`).join('');
-    return `<div class="entry-week"><div class="entry-week-head"><span>Week of ${fmtDate(m)}</span><span class="mono">avg ${avgKg.toFixed(1)} kg</span></div>${rows}</div>`;
+    return `<div class="entry-week"><div class="entry-week-head"><span>Week of ${fmtDate(m)}</span><span class="mono">avg ${avgKg.toFixed(1)} kg${prev ? ` · ${signed(avgKg - prev.y)}` : ''}</span></div>${rows}</div>`;
   }).join('');
+
+  const waistList = waists.slice().reverse().map((m, k, arr) => {
+    const prev = arr[k + 1];
+    return `<div class="entry-row"><span>w/c ${fmtWeekOf(m)}</span><b class="mono">${weeks[m].waist} cm${prev ? ` <span class="text-secondary" style="font-weight:500;">${signed(weeks[m].waist - weeks[prev].waist, 1)}</span>` : ''}</b></div>`;
+  }).join('');
+  const waistChart = waists.length >= 3 ? weightChart({
+    daily: waists.map(m => ({ x: m, y: weeks[m].waist })), weekly: waists.map(m => ({ x: m, y: weeks[m].waist })), goal: null,
+    from: addDays(waists[0], -4), to: addDays(waists[waists.length - 1], 4), labels: { daily: 'Fasted waist', weekly: '' }, unit: 'cm', aria: 'Waist over time',
+  }) : null;
 
   body.innerHTML = `
     <div class="card">
       <div class="big-stats">
-        ${bigStat(current !== null ? current.toFixed(1) : '--', thisW ? 'This week avg (kg)' : 'Latest (kg)',
-          lastW && thisW ? `${(thisW.y - lastW.y) > 0 ? '+' : ''}${(thisW.y - lastW.y).toFixed(2)} vs last week` : '')}
+        ${bigStat(current !== null ? current.toFixed(1) : '--', thisW ? 'This week avg (kg)' : 'Latest (kg)')}
         ${bigStat(`${fmt1(t.weightKg)}`, 'Goal (kg)', `by ${fmtDate(t.weightBy)}`)}
         ${bigStat(toGo === null ? '--' : toGo <= 0 ? 'Done' : fmt1(toGo), 'To go (kg)', days >= 0 ? `${days} days left` : '')}
       </div>
-      <div class="body-meta">
-        ${phase ? `<span>Phase: <b>${PHASES[phase.phase] || phase.phase}</b></span>` : ''}
-        ${waists.length ? `<span>Waist: <b>${weeks[waists[waists.length - 1]].waist} cm</b>${waists.length > 1 ? ` (${(weeks[waists[waists.length - 1]].waist - weeks[waists[0]].waist).toFixed(1)} since ${fmtDate(waists[0])})` : ''}</span>` : ''}
-        ${t.photosUrl ? `<a href="${escapeHtml(t.photosUrl)}" target="_blank" rel="noopener">Progress photos ›</a>` : '<span class="text-secondary">Add a progress photos link in Settings → Targets</span>'}
+      <div class="body-week">
+        <span>This week vs last: <b class="mono" style="color:${dW === null ? 'inherit' : dWok ? 'var(--green)' : 'var(--orange)'}">${dW === null ? '--' : `${signed(dW)} kg`}</b></span>
+        <span class="text-secondary">target −0.25 to −0.50</span>
       </div>
+      ${paceHtml}
+      <button class="btn btn-secondary btn-full" id="body-add" style="margin-top:12px;">+ Weigh-in</button>
     </div>
     <div class="card">
       <div class="card-title-row"><div class="card-title" style="margin:0;">Weight</div></div>
       ${rangePills(_bodyRange, 'body-range')}
       <div id="body-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Phase</div>
+      <div class="body-meta">
+        <span>Now: <b>${ph.cur || '--'}</b></span>
+        ${ph.next ? `<span>Next: <b>${ph.next.name}</b> from ${fmtDate(ph.next.start)} (${ph.next.days} day${ph.next.days === 1 ? '' : 's'})</span>` : ''}
+        ${t.photosUrl ? `<a href="${escapeHtml(t.photosUrl)}" target="_blank" rel="noopener">Progress photos ›</a>` : '<span class="text-secondary">Add a progress photos link in Settings → Targets</span>'}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Waist</div>
+      ${waists.length ? `
+        <div class="big-stats">
+          ${bigStat(`${weeks[waists[waists.length - 1]].waist}`, 'Latest (cm)', `w/c ${fmtWeekOf(waists[waists.length - 1])}`)}
+          ${bigStat(waists.length > 1 ? signed(weeks[waists[waists.length - 1]].waist - weeks[waists[0]].waist, 1) : '--', 'Change (cm)', `since ${fmtWeekOf(waists[0])}`)}
+          ${bigStat(`${waists.length}`, 'Measurements', 'Week tab')}
+        </div>
+        <div id="waist-chart"></div>${waistList}`
+      : '<p class="text-secondary" style="font-size:13px;">Log fasted waist on the Week tab (weekly checks).</p>'}
     </div>
     <div class="card">
       <div class="card-title">Weigh-ins</div>
@@ -91,6 +177,8 @@ async function renderBody() {
 
   const holder = body.querySelector('#body-chart');
   if (chart) holder.appendChild(chart); else holder.innerHTML = '<p class="text-secondary" style="font-size:13px;">No weigh-ins in this range.</p>';
+  if (waistChart) body.querySelector('#waist-chart').appendChild(waistChart);
+  body.querySelector('#body-add').addEventListener('click', () => quickWeight());
   body.querySelectorAll('[data-body-range]').forEach(b => b.addEventListener('click', () => { _bodyRange = b.dataset.bodyRange; renderBody(); }));
   body.querySelectorAll('[data-del-weigh]').forEach(b => b.addEventListener('click', () => {
     const e = weighs.find(x => x.id === b.dataset.delWeigh);

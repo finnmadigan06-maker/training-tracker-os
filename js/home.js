@@ -280,7 +280,7 @@ function quickWeight() {
       const kg = parseFloat(v.kg.replace(',', '.'));
       if (!kg || kg < 20 || kg > 300) return showToast('Enter a valid weight.', 'error');
       await addEntry({ date: todayStr(), type: 'bodyweight', kg: Math.round(kg * 10) / 10 });
-      closeModal(); showToast(`${kg} kg saved.`); renderHome();
+      closeModal(); showToast(`${kg} kg saved.`); refreshHomeIfVisible();
     } });
 }
 

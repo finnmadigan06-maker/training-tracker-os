@@ -47,9 +47,11 @@ function chartShell(svg, width, hits, legendHtml = '') {
 }
 
 /* Weight: daily dots (teal) + weekly average line (blue) + goal reference */
-function weightChart({ daily, weekly, goal, from, to }) {
+function weightChart({ daily, weekly, goal, from, to, projection = null,
+  labels = { daily: 'Daily', weekly: 'Weekly avg' }, unit = 'kg', aria = 'Weight over time' }) {
   const W = 340, H = 180, L = 34, R = 8, T = 10, B = 22;
-  const all = [...daily.map(p => p.y), ...weekly.map(p => p.y), ...(goal ? [goal.y] : [])];
+  const all = [...daily.map(p => p.y), ...weekly.map(p => p.y), ...(goal ? [goal.y] : []),
+    ...(projection ? [projection.from.y, projection.to.y] : [])];
   if (!daily.length) return null;
   const ticks = niceTicks(Math.min(...all) - 0.3, Math.max(...all) + 0.3);
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
@@ -61,22 +63,26 @@ function weightChart({ daily, weekly, goal, from, to }) {
   const months = [];
   for (let d = strToDate(from); d <= strToDate(to); d.setDate(d.getDate() + 1)) if (d.getDate() === 1) months.push(dateToStr(d));
   const step = Math.ceil(months.length / 6) || 1;
-  const xl = months.filter((_, i) => i % step === 0).map(m => `<text x="${X(m)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="${CHART_INK}">${MONTH_SHORT[strToDate(m).getMonth()]}</text>`).join('');
+  const xl = months.filter((_, i) => i % step === 0).map(m => `<text x="${X(m)}" y="${H - 6}" text-anchor="${X(m) > W - R - 14 ? 'end' : 'middle'}" font-size="10" fill="${CHART_INK}">${MONTH_SHORT[strToDate(m).getMonth()]}</text>`).join('');
   const goalLine = goal && goal.y >= y0 && goal.y <= y1 ? `<line x1="${L}" x2="${W - R}" y1="${Y(goal.y)}" y2="${Y(goal.y)}" stroke="${CHART_INK}" stroke-width="1"/>
     <text x="${W - R}" y="${Y(goal.y) - 4}" text-anchor="end" font-size="10" fill="${CHART_INK}">${goal.label}</text>` : '';
   const line = weekly.length > 1 ? `<polyline points="${weekly.map(p => `${X(p.x)},${Y(p.y)}`).join(' ')}" fill="none" stroke="${CHART_BLUE}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '';
   const dots = daily.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${CHART_TEAL}" stroke="#fff" stroke-width="2"/>`).join('');
   const lastW = weekly[weekly.length - 1];
   const endLabel = lastW ? `<circle cx="${X(lastW.x)}" cy="${Y(lastW.y)}" r="4" fill="${CHART_BLUE}" stroke="#fff" stroke-width="2"/>` : '';
-  const svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="Weight over time">
+  const proj = projection ? `<line x1="${X(projection.from.x)}" y1="${Y(projection.from.y)}" x2="${X(projection.to.x)}" y2="${Y(projection.to.y)}"
+      stroke="${CHART_BLUE}" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>
+    <circle cx="${X(projection.to.x)}" cy="${Y(projection.to.y)}" r="4" fill="#fff" stroke="${CHART_BLUE}" stroke-width="2"/>` : '';
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="${aria}">
     ${grid}${xl}${goalLine}
     <line class="chart-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="${CHART_INK}" stroke-width="1" style="opacity:0"/>
-    ${dots}${line}${endLabel}</svg>`;
+    ${proj}${dots}${line}${endLabel}</svg>`;
   const hits = daily.map(p => {
     const wk = weekly.find(w => w.x === weekStartStr(p.x));
-    return { x: X(p.x), html: `<b>${fmtDate(p.x)}</b><br>${p.y} kg${wk ? `<br>Week avg ${wk.y.toFixed(1)}` : ''}` };
+    return { x: X(p.x), html: `<b>${fmtDate(p.x)}</b><br>${p.y} ${unit}${wk ? `<br>Week avg ${wk.y.toFixed(1)}` : ''}` };
   });
-  const legend = `<div class="chart-legend"><span><i style="background:${CHART_TEAL};border-radius:50%;"></i>Daily weigh-in</span><span><i style="background:${CHART_BLUE};height:2px;"></i>Weekly average</span></div>`;
+  if (projection) hits.push({ x: X(projection.to.x), html: `<b>${fmtDate(projection.to.x)}</b><br>At current pace: ${projection.to.y.toFixed(1)} ${unit}` });
+  const legend = `<div class="chart-legend"><span><i style="background:${CHART_TEAL};border-radius:50%;"></i>${labels.daily}</span>${weekly.length > 1 && labels.weekly ? `<span><i style="background:${CHART_BLUE};height:2px;"></i>${labels.weekly}</span>` : ''}${projection ? `<span><i style="background:repeating-linear-gradient(90deg,${CHART_BLUE} 0 5px,transparent 5px 9px);height:2px;"></i>Pace</span>` : ''}</div>`;
   return chartShell(svg, W, hits, legend);
 }
 
