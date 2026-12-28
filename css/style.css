@@ -1689,30 +1689,31 @@ button.phase-badge:active { opacity: 0.75; }
   .ym .mk, .year-legend .mk, .year-adv .mk { width: 7px; height: 7px; border-radius: 50%; clip-path: none; }
 }
 
-/* Computer: the whole year on one screen */
+/* Computer: a quarter per row, read left to right, its habit strip underneath */
 @media (min-width: 900px) {
   #app.wide { max-width: 1600px; }
   .modal-overlay { justify-content: center; }
   .modal-sheet { max-width: 560px; }
-  .year-scroll { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 18px; }
-  .year-q { display: flex; flex-direction: column; min-height: 600px; }
-  .year-m { flex: 1; display: flex; flex-direction: column; min-height: 0; margin-bottom: 8px; }
-  .year-m h2 { font-size: 13px; margin-bottom: 0; }
-  .year-dow span { font-size: 9px; line-height: 11px; }
-  .year-days { flex: 1; min-height: 0; grid-template-rows: repeat(6, minmax(0, 1fr)); row-gap: 1px; }
-  .yd { height: auto; min-height: 0; display: block; padding: 0; text-align: left; }
+  .year-q { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; margin-bottom: 30px; }
+  .year-m { margin-bottom: 10px; }
+  .year-dow span { font-size: 11px; }
+  .yd { height: 52px; display: block; padding: 0; text-align: left; }
   .yd:hover { box-shadow: inset 0 0 0 1px var(--text-secondary); }
   .yd.yd-sel { box-shadow: inset 0 0 0 2px var(--accent); }
-  .yn { position: absolute; top: 1px; left: 2px; font-size: 10px; line-height: 13px; min-width: 14px; }
-  .ym { position: absolute; top: 2px; right: 3px; gap: 2px; }
+  .yn { position: absolute; top: 3px; left: 4px; font-size: 12px; line-height: 16px; min-width: 18px; }
+  .ym { position: absolute; top: 5px; right: 5px; gap: 3px; }
   .ym .mk-bar { display: none; }
-  .yl { display: block; position: absolute; z-index: 2; left: 3px; top: 14px; font-size: 9.5px; line-height: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .yl-match { font-size: 11px; }
-  .yb { display: block; position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(1px + var(--lane) * 12px); height: 11px; background: var(--mk); }
+  .yl { display: block; position: absolute; z-index: 2; left: 6px; top: 20px; font-size: 11.5px; line-height: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .yl-match { font-size: 13px; }
+  .yseason { font-size: 11px; line-height: 14px; padding-left: 6px; }
+  .yb { display: block; position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(2px + var(--lane) * 15px); height: 14px; background: var(--mk); }
   .yb-start { left: 2px; border-radius: 4px 0 0 4px; }
   .yb-end { right: 2px; border-radius: 0 4px 4px 0; }
   .yb-start.yb-end { border-radius: 4px; }
-  .yb em { position: absolute; z-index: 3; left: 0; padding: 0 4px; font-style: normal; font-size: 9px; line-height: 11px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .year-habit { margin: 2px 0 0; flex-shrink: 0; }
-  #year-detail { max-height: 40%; }
+  .yb em { position: absolute; z-index: 3; left: 0; padding: 0 5px; font-style: normal; font-size: 11px; line-height: 14px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .year-habit { grid-column: 1 / -1; margin: 0; }
+  .yh-top { font-size: 12.5px; justify-content: flex-start; gap: 16px; }
+  .yh-top span { flex: 0 1 auto; }
+  .yh-cells { gap: 2px; height: 14px; }
+  #year-detail { max-height: 45%; }
 }

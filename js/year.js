@@ -149,7 +149,7 @@ function monthHtml(m) {
       ${name ? `<span class="yseason" style="width:${name.span * 100}%;">${escapeHtml(name.name)}</span>` : ''}
       <span class="yn mono">${Number(d.slice(8))}</span>
       <span class="ym">${kinds.map(k => `<i class="mk mk-${k}${bars.some(b => b.type === k) && !points.some(p => p.type === k) ? ' mk-bar' : ''}"></i>`).join('')}</span>
-      ${label ? `<span class="yl${top.type === 'match' ? ' yl-match mono' : ''}" style="width:calc(${labelSpan(d) * 100}% - 4px);">${escapeHtml(label)}</span>` : ''}${barHtml}</button>`;
+      ${label ? `<span class="yl${top.type === 'match' ? ' yl-match mono' : ''}" style="width:calc(${labelSpan(d) * 100}% - 8px);">${escapeHtml(label)}</span>` : ''}${barHtml}</button>`;
   }
   return `<div class="year-m" data-month="${m}"><h2>${MONTH_FULL[m - 1]}</h2>
     <div class="year-dow">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div>
