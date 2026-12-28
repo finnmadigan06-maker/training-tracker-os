@@ -11,7 +11,7 @@
    and both callers are checked below.
    ============================================================ */
 import { admin, localDate } from '../_shared/health.ts';
-import { decide } from '../_shared/nutrition.ts';
+import { decide, tidyFields } from '../_shared/nutrition.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -29,7 +29,7 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   try {
-    const body = await req.json().catch(() => null);
+    const body: any = tidyFields(await req.json().catch(() => null));
     const key = req.headers.get('x-life-key') || body?.key;
     /* spaces and line breaks picked up when pasting are dropped */
     if (typeof key === 'string') return await fromShortcut(body, key.replace(/\s/g, ''));
