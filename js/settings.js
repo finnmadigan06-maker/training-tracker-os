@@ -119,7 +119,7 @@ function buildTargetsCard() {
     ${sRow('Squat goal', 'kg top set (0 = not set)', 'weeklyChecks.squat.goal', c.squat.goal, 0, 500, false, '', 2.5)}
     ${sRow('Shooting test', 'scored out of (half per side)', 'weeklyChecks.shooting.max', c.shooting.max, 2, 100, false, '', 2)}
     ${sRow('Shooting target', 'score (0 = not set)', 'weeklyChecks.shooting.target', c.shooting.target, 0, 100, true)}
-    <div class="form-sublabel" style="margin-top:8px;">Bench, Bronco and Monster targets are in their own sections.</div>`);
+    <div class="form-sublabel" style="margin-top:8px;">Bench, Bronco and Monster targets are in their own sections. A season goal on Progress → Goals replaces the matching target here.</div>`);
 }
 
 /* Phase schedule: each phase runs from its start until the next one starts */

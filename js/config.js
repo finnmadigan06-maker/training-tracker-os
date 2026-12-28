@@ -163,6 +163,11 @@ const DEFAULT_CONFIG = {
     ],
   },
 
+  /* Seasons: season goals belong to one of these (edit on Progress > Goals) */
+  seasons: [
+    { id: 's1', name: 'Season 1: The Build', start: '2027-01-04', end: '2027-03-14' },
+  ],
+
   /* Body slice thresholds per phase (kg change in weekly average) */
   bodyScore: {
     cut:     { lossMin: 0.25, lossMax: 0.75 },   /* Cut */
@@ -317,7 +322,9 @@ function saveConfig() {
 }
 
 function resetConfig() {
+  const seasons = CONFIG.seasons;   /* past goals are grouped by these: never reset */
   CONFIG = deepClone(DEFAULT_CONFIG);
+  if (seasons?.length) CONFIG.seasons = seasons;
   saveConfig();
 }
 

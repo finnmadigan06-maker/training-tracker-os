@@ -69,7 +69,7 @@ const signed = (v, d = 2) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).t
 
 async function renderBody() {
   const body = document.getElementById('body-body');
-  const today = todayStr(), t = CONFIG.targets, monday = weekStartStr(today);
+  const today = todayStr(), t = { ...CONFIG.targets, ...weightTarget() }, monday = weekStartStr(today);
   const weighs = (await getEntriesByType('bodyweight')).filter(e => e.kg > 0).sort((a, b) => a.date < b.date ? -1 : 1);
   const from = rangeStart(_bodyRange, weighs[0]?.date);
   const inRange = weighs.filter(e => e.date >= from);
@@ -211,9 +211,10 @@ async function renderTraining() {
   const plan = ensurePlan(monday);
   const prog = plan ? planProgress(plan, monday, sessions.filter(e => e.date >= monday), today) : null;
   const thisLoad = totals[totals.length - 1]?.load ?? 0;
-  const weeks = loadWeeks(), wc = CONFIG.weeklyChecks;
+  const weeks = loadWeeks();
   const best = f => { const v = Object.values(weeks).map(w => w[f]).filter(x => typeof x === 'number'); return v.length ? Math.max(...v) : null; };
   const bench = best('benchKg'), squat = best('squatKg');
+  const benchT = metricTarget('bench').value, squatT = metricTarget('squat').value;
 
   const chart = weeklyColumns({ unit: 'load', bars: totals.map(t => ({ x: t.m, y: t.load,
     tip: `<b>Week of ${fmtDate(t.m)}</b><br>${fmt1(t.load)} load<br>${t.n} session${t.n === 1 ? '' : 's'}, ${fmtMinutes(t.min)}` })) });
@@ -237,8 +238,8 @@ async function renderTraining() {
       <div class="big-stats four">
         ${bigStat(prog ? `${prog.done}/${prog.planned}` : '--', 'Sessions', 'planned, this week')}
         ${bigStat(fmt1(thisLoad), 'Load', 'this week')}
-        ${bigStat(bench ? fmt1(bench) : '--', 'Bench (kg)', `goal ${fmt1(wc.bench.goal)}`)}
-        ${bigStat(squat ? fmt1(squat) : '--', 'Squat (kg)', wc.squat.goal > 0 ? `goal ${fmt1(wc.squat.goal)}` : 'no goal set')}
+        ${bigStat(bench ? fmt1(bench) : '--', 'Bench (kg)', `goal ${fmt1(benchT)}`)}
+        ${bigStat(squat ? fmt1(squat) : '--', 'Squat (kg)', squatT ? `goal ${fmt1(squatT)}` : 'no goal set')}
       </div>
     </div>
     <div class="card">

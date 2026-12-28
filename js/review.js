@@ -87,6 +87,8 @@ function buildMonthReview(all) {
 
   out.push(buildMonthTiles(cur, prev));
   out.push(buildMonthScoreChart(cur));
+  const pbs = buildMonthPbs(cur.key, all);
+  if (pbs) out.push(pbs);
   out.push(buildMonthGoals(cur, all));
   return out;
 }
@@ -94,7 +96,7 @@ function buildMonthReview(all) {
 function buildMonthNav(all) {
   const [y, m] = _reviewMonth.split('-').map(Number);
   const atNow  = _reviewMonth >= todayStr().slice(0, 7);
-  const first  = all.length ? all.map(e => e.date).reduce(minDate).slice(0, 7) : _reviewMonth;
+  const first  = all.length ? all.filter(e => e.type !== 'test' || all.length === 1).map(e => e.date).reduce(minDate).slice(0, 7) : _reviewMonth;
   const atFirst = _reviewMonth <= first;
   const weeks  = monthMondays(_reviewMonth);
   const span   = weeks.length ? `Weeks ${fmtDay(weeks[0])} to ${fmtDay(weekSundayStr(weeks[weeks.length - 1]))}` : '';
@@ -218,14 +220,22 @@ function buildMonthGoals(cur, all) {
 
   loadGoals().forEach(g => {
     const name = escapeHtml(g.name);
+    if (g.kind === 'habit') {
+      const from = maxDate(g.start, mFirst), to = minDate(minDate(g.end, mLast), today);
+      if (from > to) return;
+      const n = (g.days || []).filter(d => d >= from && d <= to).length;
+      rows.push(`<div class="mgoal"><span class="mgoal-name">${name}</span></div>
+        <div class="mgoal-sub">90-day habit: done ${n} of ${daysDiff(from, to) + 1} days</div>`);
+      return;
+    }
     if (g.kind === 'deadline') {
       const before = evaluateGoal(g, all, addDays(mFirst, -1)).status;
       const atEnd  = evaluateGoal(g, all, minDate(mLast, today));
       if (atEnd.status === 'done' && before !== 'done') {
-        rows.push(`<div class="mgoal"><span class="mgoal-name">${name}</span>${goalChip('done')}</div>
+        rows.push(`<div class="mgoal"><span class="mgoal-name">${name}</span>${goalChipFor(atEnd)}</div>
           <div class="mgoal-sub">${atEnd.current.line}</div>`);
       } else if (g.end >= mFirst && g.end <= mLast && g.end < today && atEnd.status === 'missed') {
-        rows.push(`<div class="mgoal"><span class="mgoal-name">${name}</span>${goalChip('missed')}</div>
+        rows.push(`<div class="mgoal"><span class="mgoal-name">${name}</span>${goalChipFor(atEnd)}</div>
           <div class="mgoal-sub">${atEnd.current.line}</div>`);
       }
       return;

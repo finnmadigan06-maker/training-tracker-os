@@ -1555,3 +1555,37 @@ button.phase-badge:active { opacity: 0.75; }
 .rv-prompt-ico { font-size: 22px; }
 .rv-prompt-go { margin-left: auto; font-size: 22px; color: var(--accent); }
 .rv-rule { font-size: 13px; padding: 8px 12px; margin: 0 0 12px; border-radius: 12px; background: var(--card-bg); border: 1px solid var(--card-border); }
+
+/* ----------------------------------------------------------
+   Progress: Goals and Metrics
+   ---------------------------------------------------------- */
+.goals-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 20px 0 8px; }
+.goals-title { font-size: 17px; font-weight: 800; }
+.goal-levels .met { background: var(--dash-good-bg); }
+.goal-levels .met span { color: var(--green); }
+.goal-obstacle { font-size: 13px; line-height: 1.4; margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 0 8px 8px 0; overflow-wrap: anywhere; }
+.level-inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.level-inputs i { font-style: normal; font-size: 11px; color: var(--text-secondary); }
+.habit-streak { flex: none; text-align: center; }
+.habit-streak b { display: block; font-size: 26px; line-height: 1; }
+.habit-streak span { font-size: 11px; color: var(--text-secondary); }
+.habit-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 12px; }
+.habit-day { min-height: 52px; padding: 4px 0; border-radius: 10px; border: 1px solid var(--card-border); background: var(--bg); font: inherit; color: var(--text); cursor: pointer; }
+.habit-day span { display: block; font-size: 10px; font-weight: 600; color: var(--text-secondary); }
+.habit-day b { font-size: 15px; }
+.habit-day.on { background: #E8F5EE; border-color: #C3E6D0; color: var(--green); }
+.habit-day:disabled { opacity: .35; cursor: default; }
+.habit-grid { display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; margin-top: 12px; }
+.habit-grid i { aspect-ratio: 1; border-radius: 2px; background: #ECEEF1; }
+.habit-grid i.on { background: var(--dash-good); }
+.habit-grid i.off { background: #C9CED6; }
+.past-group { margin-bottom: 14px; }
+.tick-habit { min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; }
+.tick-habit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.metric-ly { font-size: 13px; color: var(--text-secondary); margin-top: 8px; }
+.metric-ly b { color: var(--text); }
+.metric-goal { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--card-border); }
+.metric-chart { margin-top: 12px; }
+.metric-list { margin-top: 8px; }
+.metric-list summary { font-size: 13px; font-weight: 700; color: var(--accent); min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+.pb-badge { font-size: 12px; font-weight: 700; color: var(--green); }

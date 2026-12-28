@@ -71,7 +71,7 @@ function buildHistTabs() {
 function computeAllWeekSummaries(allEntries) {
   if (!allEntries.length) return [];
 
-  const dates = allEntries.map(e => e.date).filter(Boolean);
+  const dates = allEntries.filter(e => e.type !== 'test').map(e => e.date).filter(Boolean);
   const earliest = dates.reduce((a, b) => a < b ? a : b);
   const currentMonday = weekStartStr(todayStr());
 

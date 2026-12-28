@@ -150,3 +150,36 @@ function hrvChart({ points, from, to }) {
   const legend = `<div class="chart-legend"><span><i style="background:${CHART_TEAL};border-radius:50%;"></i>Nightly HRV</span><span><i style="background:${CHART_BLUE};height:2px;"></i>7-day average</span><span><i style="background:${CHART_BLUE};opacity:.18;"></i>Normal range</span></div>`;
   return chartShell(svg, W, hits, legend);
 }
+
+/* Test results: one line + dots per series, optional goal reference.
+   series: [{ label, color, points: [{x, y, tip}] }] */
+function metricChart({ series, goal, from, to, fmt, pad = 1, whole = false, aria }) {
+  const pts = series.flatMap(s => s.points);
+  if (!pts.length) return null;
+  const W = 340, H = 170, L = 38, R = 10, T = 14, B = 22;
+  const ys = [...pts.map(p => p.y), ...(goal ? [goal.y] : [])];
+  let ticks = niceTicks(Math.max(0, Math.min(...ys) - pad), Math.max(...ys) + pad);
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  if (whole) ticks = ticks.filter(v => v % 1 === 0);
+  const t0 = strToDate(from).getTime(), t1 = Math.max(strToDate(to).getTime(), t0 + 86400000);
+  const X = d => L + (strToDate(d).getTime() - t0) / (t1 - t0) * (W - L - R);
+  const Y = v => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${CHART_GRID}" stroke-width="1"/>
+    <text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="${CHART_INK}">${fmt(v)}</text>`).join('');
+  const months = [];
+  for (let d = strToDate(from); d <= strToDate(to); d.setDate(d.getDate() + 1)) if (d.getDate() === 1) months.push(dateToStr(d));
+  const step = Math.ceil(months.length / 6) || 1;
+  const xl = months.length >= 2
+    ? months.filter((_, i) => i % step === 0).map(d => `<text x="${X(d)}" y="${H - 6}" text-anchor="${X(d) > W - R - 14 ? 'end' : 'middle'}" font-size="10" fill="${CHART_INK}">${MONTH_SHORT[strToDate(d).getMonth()]}</text>`).join('')
+    : `<text x="${L}" y="${H - 6}" font-size="10" fill="${CHART_INK}">${fmtDay(from)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" font-size="10" fill="${CHART_INK}">${fmtDay(to)}</text>`;
+  const goalLine = goal ? `<line x1="${L}" x2="${W - R}" y1="${Y(goal.y)}" y2="${Y(goal.y)}" stroke="${CHART_INK}" stroke-width="1"/>
+    <text x="${L + 4}" y="${Y(goal.y) - 4}" font-size="10" fill="${CHART_INK}">${goal.label}</text>` : '';
+  const marks = series.map(s => `
+    ${s.points.length > 1 ? `<polyline points="${s.points.map(p => `${X(p.x)},${Y(p.y)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+    ${s.points.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${s.color}" stroke="#fff" stroke-width="2"/>`).join('')}`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="${aria}">
+    ${grid}${xl}${goalLine}
+    <line class="chart-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="${CHART_INK}" stroke-width="1" style="opacity:0"/>${marks}</svg>`;
+  const legend = series.length > 1 ? `<div class="chart-legend">${series.map(s => `<span><i style="background:${s.color};height:2px;"></i>${s.label}</span>`).join('')}</div>` : '';
+  return chartShell(svg, W, series[0].points.map(p => ({ x: X(p.x), html: p.tip })), legend);
+}

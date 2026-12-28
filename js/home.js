@@ -61,10 +61,10 @@ function monthBest(field, monthKey, pick = Math.max) {
 
 function nextCountdown(today) {
   const items = [];
-  loadGoals().filter(g => g.kind === 'deadline' && !g.archived && g.end >= today)
+  loadGoals().filter(g => g.kind === 'deadline' && g.scope !== 'month' && !g.archived && g.end >= today)
     .forEach(g => items.push({ label: g.name, date: g.end }));
-  const t = CONFIG.targets;
-  if (t.weightBy >= today) items.push({ label: `${t.weightKg} kg`, date: t.weightBy });
+  const t = weightTarget();
+  if (!t.goal && t.weightBy >= today) items.push({ label: `${t.weightKg} kg`, date: t.weightBy });
   const season = CONFIG.phases.schedule.filter(p => p.phase === 'season' && p.start >= today)
     .sort((a, b) => a.start < b.start ? -1 : 1)[0];
   if (season) items.push({ label: 'League starts', date: season.start });
@@ -144,7 +144,7 @@ async function renderHome() {
     const wNow = avgKg(week), wPrev = avgKg(all.filter(e => e.date < monday));
     const dW = wNow !== null && wPrev !== null ? Math.round((wNow - wPrev) * 100) / 100 : null;
     const wTone = dW === null ? 'none' : (dW <= -0.25 && dW >= -0.5) ? 'good' : dW < -0.5 ? 'warn' : dW <= 0 ? 'warn' : 'bad';
-    const sh = CONFIG.weeklyChecks.shooting;
+    const sh = { max: CONFIG.weeklyChecks.shooting.max, target: metricTarget('shooting').value || 0 };
 
     /* This month */
     const monthKey = today.slice(0, 7);
@@ -155,7 +155,9 @@ async function renderHome() {
     const monthMondays = Object.keys(weeks).filter(m => m.slice(0, 7) === monthKey);
     const moneyMonth = monthMondays.reduce((s, m) => s + (weeks[m].fundSaved || 0) + (weeks[m].sideIncome || 0), 0);
     const mondaysInMonth = (() => { let n = 0; const d = strToDate(`${monthKey}-01`); while (d.getMonth() === strToDate(`${monthKey}-01`).getMonth()) { if (d.getDay() === 1) n++; d.setDate(d.getDate() + 1); } return n; })();
-    const wc = CONFIG.weeklyChecks;
+    const target = { bronco: metricTarget('bronco'), bench: metricTarget('bench').value, squat: metricTarget('squat').value };
+    const habit = activeHabit(today);
+    const habitOn = habit && habit.start <= today ? evalHabit(habit, today) : null;
 
     const cd = nextCountdown(today);
     const d = strToDate(today);
@@ -191,6 +193,7 @@ async function renderHome() {
         <div class="tick-row">
           <button class="tick${rec?.saunaMin > 0 ? ' on' : ''}" data-tick="sauna">${rec?.saunaMin > 0 ? '✓' : '+'} Sauna</button>
           <button class="tick${rec?.coldSessions > 0 ? ' on' : ''}" data-tick="cold">${rec?.coldSessions > 0 ? '✓' : '+'} Ice bath</button>
+          ${habitOn ? `<button class="tick tick-habit${habitOn.current.days.has(today) ? ' on' : ''}" data-tick="habit"><span>${habitOn.current.days.has(today) ? '✓' : '+'} ${escapeHtml(habit.name)}</span>${habitOn.streak ? `<b class="mono">${habitOn.streak}</b>` : ''}</button>` : ''}
         </div>
       </div>
 
@@ -208,10 +211,10 @@ async function renderHome() {
         </div>
       </div>
 
-      <div class="card home-card month-strip" data-go="training" role="button" tabindex="0">
-        <div><span>Bronco</span><b class="mono">${bronco ? fmtMmss(bronco) : '--'}</b><i>beat ${fmtMmss(wc.bronco.seasonTarget)}</i></div>
-        <div><span>Bench</span><b class="mono">${bench ? fmt1(bench) : '--'}</b><i>/ ${fmt1(wc.bench.goal)} kg</i></div>
-        <div><span>Squat</span><b class="mono">${squat ? fmt1(squat) : '--'}</b><i>${wc.squat.goal > 0 ? `/ ${fmt1(wc.squat.goal)} kg` : 'no goal'}</i></div>
+      <div class="card home-card month-strip" data-go="metrics" role="button" tabindex="0">
+        <div><span>Bronco</span><b class="mono">${bronco ? fmtMmss(bronco) : '--'}</b><i>${target.bronco.goal ? 'goal' : 'beat'} ${fmtMmss(target.bronco.value)}</i></div>
+        <div><span>Bench</span><b class="mono">${bench ? fmt1(bench) : '--'}</b><i>/ ${fmt1(target.bench)} kg</i></div>
+        <div><span>Squat</span><b class="mono">${squat ? fmt1(squat) : '--'}</b><i>${target.squat ? `/ ${fmt1(target.squat)} kg` : 'no goal'}</i></div>
         <div><span>Money</span><b class="mono">€${fmtInt(moneyMonth)}</b><i>/ €${fmtInt(t.fundWeekly * mondaysInMonth)}</i></div>
       </div>
 
@@ -246,9 +249,13 @@ function refreshHomeIfVisible() {
 function attachHomeHandlers(body) {
   const today = todayStr();
 
-  body.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => showScreen(el.dataset.go)));
+  body.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => {
+    if (el.dataset.go === 'metrics') { _progView = 'metrics'; return showScreen('progress'); }
+    showScreen(el.dataset.go);
+  }));
 
   body.querySelectorAll('[data-tick]').forEach(b => b.addEventListener('click', async () => {
+    if (b.dataset.tick === 'habit') { toggleHabitDay(activeHabit(today).id, today); return renderHome(); }
     const existing = (await getEntriesByDateAndType(today, 'recovery'))[0]
       || { id: `recovery-${today}`, date: today, type: 'recovery', saunaMin: 0, coldSessions: 0, stretchMin: 0 };
     if (b.dataset.tick === 'sauna') {

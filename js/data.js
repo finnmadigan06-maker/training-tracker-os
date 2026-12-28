@@ -25,6 +25,7 @@ const ENTRY_TYPES = {
   DESSERT:    'dessert',
   BODYWEIGHT: 'bodyweight',
   STEPS:      'steps',
+  TEST:       'test',      /* tests, lifts, skill scores: see metrics.js */
 };
 
 let _db = null;
@@ -284,6 +285,7 @@ function saveGoals(goals) {
      waist       : cm
      benchKg, benchReps : bench top set
      broncoSec   : Bronco time in seconds
+     testDates   : { bronco|bench|squat|shooting: day it was done }
    ---------------------------------------------------------- */
 const WEEKS_KEY = 'tt_weeks';
 let _weeks = null;
@@ -324,7 +326,7 @@ function setWeekRec(monday, patch) {
    ---------------------------------------------------------- */
 async function lockWeekPhases() {
   const all = await getAllEntries();
-  const dates = all.map(e => e.date).filter(Boolean);
+  const dates = all.filter(e => e.type !== 'test').map(e => e.date).filter(Boolean);
   if (!dates.length) return 0;
   const weeks = loadWeeks();
   const current = weekStartStr(todayStr());

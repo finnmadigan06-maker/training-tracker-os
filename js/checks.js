@@ -101,7 +101,7 @@ function benchRowHtml(mondayStr) {
       }).join('')}
     </div>` : '';
 
-  const c = CONFIG.weeklyChecks.bench;
+  const c = { ...CONFIG.weeklyChecks.bench, goal: metricTarget('bench').value };
   const kgs = weeksWith('benchKg').filter(m => m <= mondayStr).map(m => weeks[m].benchKg);
   const bestKg = kgs.length ? Math.max(...kgs) : null;
   return `
@@ -132,15 +132,16 @@ function benchRowHtml(mondayStr) {
 function broncoRowHtml(mondayStr) {
   const rec   = getWeekRec(mondayStr);
   const weeks = loadWeeks();
-  const c     = CONFIG.weeklyChecks.bronco;
+  const mt    = metricTarget('bronco');   /* season goal, else the Settings time to beat */
+  const c     = { ...CONFIG.weeklyChecks.bronco, seasonTarget: mt.value };
   const logged = weeksWith('broncoSec');
 
   const loggedBest = logged.length ? Math.min(...logged.map(m => weeks[m].broncoSec)) : null;
   const best   = loggedBest !== null && loggedBest < c.priorBest ? loggedBest : c.priorBest;
   const toGo   = best - c.goal;
   /* Season 1 counts only times logged since the season started */
-  const seasonStart = '2027-01-04';
-  const seasonBeaten = logged.some(m => m >= weekStartStr(seasonStart) && weeks[m].broncoSec < c.seasonTarget);
+  const seasonStart = mt.goal ? mt.goal.start : '2027-01-04';
+  const seasonBeaten = logged.some(m => m >= weekStartStr(seasonStart) && (mt.goal ? weeks[m].broncoSec <= c.seasonTarget : weeks[m].broncoSec < c.seasonTarget));
 
   let chip = '';
   if (typeof rec.broncoSec === 'number') {
@@ -179,7 +180,7 @@ function broncoRowHtml(mondayStr) {
 
 /* Squat top set: kg x reps, best and goal (no colour bands) */
 function squatRowHtml(mondayStr) {
-  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), c = CONFIG.weeklyChecks.squat;
+  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), c = { goal: metricTarget('squat').value || 0 };
   const kgs = weeksWith('squatKg').filter(m => m <= mondayStr).map(m => weeks[m].squatKg);
   const best = kgs.length ? Math.max(...kgs) : null;
   const stats = c.goal > 0 ? `
@@ -210,7 +211,7 @@ function squatRowHtml(mondayStr) {
 /* Fatigued shooting test (Saturday): left side + right side of the
    goal, each out of half the max (7 + 7 = 14 by default) */
 function shootingRowHtml(mondayStr) {
-  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), c = CONFIG.weeklyChecks.shooting;
+  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), c = { ...CONFIG.weeklyChecks.shooting, target: metricTarget('shooting').value || 0 };
   const side = c.max / 2;
   const before = weeksWith('shooting').filter(m => m < mondayStr);
   const prev = before[before.length - 1];
@@ -290,9 +291,17 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
     return raw === '' ? null : parseFloat(raw);
   };
 
-  const save = (patch, msg) => {
+  /* key = the metric being saved: keeps the day it was done and spots a PB */
+  const save = (patch, msg, key = null) => {
+    if (key) {
+      const inWeek = todayStr() >= mondayStr && todayStr() <= weekSundayStr(mondayStr);
+      const has = typeof patch[METRICS[key].week.value] === 'number';
+      const kept = getWeekRec(mondayStr).testDates?.[key];
+      patch.testDates = testDatesWith(mondayStr, key, has ? kept || (inWeek ? todayStr() : null) : null);
+    }
     setWeekRec(mondayStr, patch);
-    showToast(msg, 'success');
+    if (key && (METRICS[key].input !== 'lift' || patch[METRICS[key].week.reps])) announceResult(key, `week-${mondayStr}`, [], msg);
+    else showToast(msg, 'success');
     /* Redraw after focus has moved to the next field */
     setTimeout(() => {
       const focusId = document.activeElement?.id;
@@ -314,7 +323,7 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
     if (kg !== null && (isNaN(kg) || kg <= 0 || kg > 400)) return showToast('Enter the bench weight in kg.', 'error');
     if (reps !== null && (isNaN(reps) || reps < 1 || reps > 30 || reps % 1)) return showToast('Enter reps as a whole number.', 'error');
     save({ benchKg: kg, benchReps: reps },
-      kg === null && reps === null ? 'Bench cleared.' : 'Bench saved.');
+      kg === null && reps === null ? 'Bench cleared.' : 'Bench saved.', 'bench');
   };
   card.querySelector('#wc-bench-kg').addEventListener('change', saveBench);
   card.querySelector('#wc-bench-reps').addEventListener('change', saveBench);
@@ -323,7 +332,7 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
     const kg = num('#wc-squat-kg'), reps = num('#wc-squat-reps');
     if (kg !== null && (isNaN(kg) || kg <= 0 || kg > 500)) return showToast('Enter the squat weight in kg.', 'error');
     if (reps !== null && (isNaN(reps) || reps < 1 || reps > 30 || reps % 1)) return showToast('Enter reps as a whole number.', 'error');
-    save({ squatKg: kg, squatReps: reps }, kg === null && reps === null ? 'Squat cleared.' : 'Squat saved.');
+    save({ squatKg: kg, squatReps: reps }, kg === null && reps === null ? 'Squat cleared.' : 'Squat saved.', 'squat');
   };
   card.querySelector('#wc-squat-kg').addEventListener('change', saveSquat);
   card.querySelector('#wc-squat-reps').addEventListener('change', saveSquat);
@@ -333,7 +342,7 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
     const bad = v => v !== null && (isNaN(v) || v < 0 || v > side || v % 1);
     if (bad(l) || bad(r)) return showToast(`Enter each side as 0 to ${side}.`, 'error');
     save({ shootingL: l, shootingR: r, shooting: l !== null && r !== null ? l + r : null },
-      l === null && r === null ? 'Shooting cleared.' : l !== null && r !== null ? `Shooting ${l + r} / ${side * 2} saved.` : 'Saved. Add the other side for the total.');
+      l === null && r === null ? 'Shooting cleared.' : l !== null && r !== null ? `Shooting ${l + r} / ${side * 2} saved.` : 'Saved. Add the other side for the total.', 'shooting');
   };
   card.querySelector('#wc-shoot-l').addEventListener('change', saveShooting);
   card.querySelector('#wc-shoot-r').addEventListener('change', saveShooting);
@@ -348,10 +357,10 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
 
   card.querySelector('#wc-bronco').addEventListener('change', e => {
     const raw = e.target.value.trim();
-    if (raw === '') return save({ broncoSec: null }, 'Bronco cleared.');
+    if (raw === '') return save({ broncoSec: null }, 'Bronco cleared.', 'bronco');
     const sec = parseMmss(raw);
     if (!sec || sec < 120 || sec > 900) return showToast('Enter the time as m:ss, e.g. 4:56 or 456.', 'error');
-    save({ broncoSec: sec }, `Bronco ${fmtMmss(sec)} saved.`);
+    save({ broncoSec: sec }, `Bronco ${fmtMmss(sec)} saved.`, 'bronco');
   });
 
   card.querySelectorAll('input').forEach(inp => inp.addEventListener('keydown', e => {

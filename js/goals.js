@@ -7,7 +7,13 @@
    Goal shape:
      { id, name, kind: 'weekly'|'monthly'|'yearly'|'deadline',
        metric: { key, sessionTypes?, hours?, direction? },
-       target, start, end?, archived?, archivedOn?, manualLog?: [{date, delta}] }
+       target, start, end?, archived?, archivedOn?, manualLog?: [{date, delta}],
+       scope?: 'season'|'month'|'habit' (none = your other goals) }
+
+   scope 'season': kind 'deadline' + seasonId, levels {floor, target, stretch}
+     (target is also goal.target) and obstacle {when, then}
+   scope 'month':  kind 'deadline' over one calendar month, + month 'YYYY-MM'
+   scope 'habit':  kind 'habit', 90 days from start, days: ['YYYY-MM-DD'] ticked
    ============================================================ */
 
 const GOAL_KINDS = {
@@ -70,6 +76,8 @@ const GOAL_METRICS = {
   'limit:drinks':     { group: 'Limits', label: 'Drinks points (at most)', unit: 'pts', mode: 'limit', whole: true,
                         value: es => weekDrinksPoints(es) },
   'limit:monsters':   { group: 'Limits', label: 'Monsters per week (at most)', unit: 'cans', mode: 'limit', whole: true },
+  ...Object.fromEntries(Object.entries(METRICS).map(([k, m]) => [`test:${k}`,
+    { group: 'Tests, lifts and skills', label: m.label, get unit() { return m.unit; }, mode: 'test', lower: !!m.lower }])),
   'manual':           { group: 'Manual', label: 'Manual count (+1 / -1)', unit: '', mode: 'count', whole: true },
 };
 
@@ -114,6 +122,7 @@ function goalMetric(goal) { return GOAL_METRICS[goal.metric.key]; }
 function fmtGoalValue(goal, v) {
   if (v === null || v === undefined) return '--';
   const k = goal.metric.key;
+  if (k.startsWith('test:')) return METRICS[k.slice(5)].fmt(v);
   if (k === 'avg:bedHours') return fmtHours(v);
   if (k === 'avg:steps' || k === 'total:steps') return Math.round(v).toLocaleString('en-IE');
   if (k === 'weight') return v.toFixed(1);
@@ -132,6 +141,7 @@ function goalUnit(goal) {
 
 /* One-line description: what is tracked and how */
 function describeGoal(goal) {
+  if (goal.kind === 'habit') return `Daily habit · ${fmtDay(goal.start)} to ${fmtDay(goal.end)} ${strToDate(goal.end).getFullYear()}`;
   const m = goalMetric(goal);
   let what = m.label;
   if (goal.metric.key === 'sessions') {
@@ -201,6 +211,8 @@ function evalWindow(goal, entries, from, to, today, opts = {}) {
   const unit = goalUnit(goal);
   const fv   = v => fmtGoalValue(goal, v);
   const base = { from, to, ended, daysLeft, total, elapsed, frac };
+
+  if (m.mode === 'test') return evalTest(goal, entries, base, today);
 
   /* Weight with a deadline: progress from the start weight to the target */
   if (goal.metric.key === 'weight' && opts.progress) {
@@ -310,11 +322,147 @@ function evalWeightProgress(goal, entries, base, today) {
   return r;
 }
 
+/* Tests, lifts and skills: the best result inside the window counts.
+   Start = the last result before the window (or the first one in it).
+   Pace is judged on the day of the latest test, not today, so a gap
+   between tests doesn't count against you. */
+function evalTest(goal, entries, base, today) {
+  const key = goal.metric.key.slice(5), m = METRICS[key], T = goal.target;
+  const f = m.fmt, dir = m.lower ? -1 : 1;
+  const u = m.unit ? ` ${m.unit}` : '';
+  const asOf = minDate(today, base.to);
+  const res  = metricResults(key, entries).filter(r => r.date <= asOf);
+  const isIn = r => (r.weekOnly ? addDays(r.date, 6) : r.date) >= base.from;
+  const inWin = res.filter(isIn), before = res.filter(r => !isIn(r));
+  const r = { ...base, test: true, value: null, bar: 0 };
+  const prior = before.length ? before[before.length - 1].value : m.prior ? m.prior() : null;
+
+  if (!inWin.length) {
+    r.text = `-- (target ${f(T)}${u})`;
+    const was = prior !== null ? `Starting from ${f(prior)}${u}, target ${f(T)}. ` : `Target ${f(T)}${u}. `;
+    if (base.ended)         return { ...r, status: 'missed',   line: 'No result logged. Missed' };
+    if (base.elapsed === 0) return { ...r, status: 'pending',  line: `${was}Starts ${fmtDay(base.from)}` };
+    return { ...r, status: 'noresult', line: `${was}Log one to see your pace` };
+  }
+
+  const best  = inWin.reduce((b, x) => (x.value - b) * dir > 0 ? x.value : b, inWin[0].value);
+  const start = prior ?? inWin[0].value;
+  const startDate = prior !== null ? base.from : maxDate(inWin[0].date, base.from);
+  const last  = maxDate(inWin[inWin.length - 1].date, startDate);
+  const goalAmt = (T - start) * dir, doneAmt = (best - start) * dir;
+  const text = `Best ${f(best)}${u} (start ${f(start)}, target ${f(T)})`;
+  Object.assign(r, { value: best, start, text, bar: goalAmt > 0 ? Math.min(1, Math.max(0, doneAmt / goalAmt)) : 0 });
+
+  if ((best - T) * dir >= 0) return { ...r, bar: 1, status: 'done', line: `${text}. Done` };
+  if (base.ended)            return { ...r, status: 'missed', line: `${text}. Missed` };
+  if (prior === null && inWin.length === 1) {
+    return { ...r, status: 'baseline', line: `First result ${f(best)}${u}, target ${f(T)}. Pace shows after the next one` };
+  }
+
+  const span  = Math.max(1, daysDiff(startDate, base.to));
+  const spent = Math.max(1, daysDiff(startDate, last));
+  const ratio = goalAmt > 0 ? doneAmt / (goalAmt * Math.min(1, spent / span)) : 0;
+  const status = ratio >= 1 ? 'on' : ratio >= SLIGHT ? 'slight' : 'behind';
+  let proj = '';
+  if (spent >= 14 && doneAmt > 0) {
+    const p = Math.max(0, Math.min(m.max, start + (best - start) * span / spent));
+    proj = `. At this rate: ${f(p)}${u} by ${fmtDay(base.to)}`;
+  }
+  return { ...r, status, line: `${text}${proj}. ${{ on: 'On track', slight: 'Slightly behind', behind: 'Behind' }[status]}` };
+}
+
+/* ----------------------------------------------------------
+   Season goals: floor / target / stretch
+   ---------------------------------------------------------- */
+const GOAL_LEVELS = [['floor', 'Floor'], ['target', 'Target'], ['stretch', 'Stretch']];
+
+/* true when a smaller number is better for this metric */
+function goalLower(metric) {
+  const m = GOAL_METRICS[metric.key];
+  return m.mode === 'limit' || !!m.lower || (metric.key === 'weight' && metric.direction !== 'up');
+}
+
+function levelMet(ev, level) {
+  const v = ev.current?.value;
+  if (v === null || v === undefined || ev.current.elapsed === 0) return false;
+  const L = ev.goal.levels[level];
+  return goalLower(ev.goal.metric) ? v <= L : v >= L;
+}
+
+/* Averages and limits can still slip back, so they only count at the end */
+function levelIsFinal(ev) {
+  const mode = goalMetric(ev.goal).mode;
+  return ev.current.ended || ev.current.weight || mode === 'count' || mode === 'test';
+}
+
+function goalChipFor(ev) {
+  if (ev.goal.levels && ev.current && levelIsFinal(ev)) {
+    if (levelMet(ev, 'stretch')) return '<span class="chip chip-good">✓ Stretch hit</span>';
+    if (levelMet(ev, 'target'))  return '<span class="chip chip-good">✓ Target hit</span>';
+    if (levelMet(ev, 'floor') && ev.current.ended) return '<span class="chip chip-warn">Floor hit</span>';
+  }
+  return goalChip(ev.status);
+}
+
+function goalLevelsHtml(ev) {
+  return `<div class="goal-stats goal-levels">${GOAL_LEVELS.map(([k, label]) => {
+    const met = levelMet(ev, k);
+    return `<div class="${met ? 'met' : ''}"><b class="mono">${fmtGoalValue(ev.goal, ev.goal.levels[k])}</b><span>${met ? '✓ ' : ''}${label}</span></div>`;
+  }).join('')}</div>`;
+}
+
+/* ----------------------------------------------------------
+   Seasons (CONFIG.seasons: [{ id, name, start, end }])
+   ---------------------------------------------------------- */
+function seasonById(id) { return (CONFIG.seasons || []).find(s => s.id === id) || null; }
+
+/* The season running today, else the next one, else null */
+function currentSeason(today = todayStr()) {
+  return (CONFIG.seasons || []).filter(s => s.end >= today).sort((a, b) => a.start < b.start ? -1 : 1)[0] || null;
+}
+
+/* ----------------------------------------------------------
+   90-day habit: a tick a day. The streak runs up to today, or to
+   yesterday while today is still open.
+   ---------------------------------------------------------- */
+const HABIT_DAYS = 90;
+
+function evalHabit(goal, today) {
+  const asOf = minDate(today, goal.end);
+  const days = new Set((goal.days || []).filter(d => d >= goal.start && d <= asOf));
+  const elapsed = today < goal.start ? 0 : daysDiff(goal.start, asOf) + 1;
+  const ended = today > goal.end;
+  let streak = 0, best = 0, run = 0;
+  for (let d = goal.start; d <= asOf; d = addDays(d, 1)) { run = days.has(d) ? run + 1 : 0; best = Math.max(best, run); }
+  for (let d = days.has(asOf) || ended ? asOf : addDays(asOf, -1); days.has(d); d = addDays(d, -1)) streak++;
+  const status = ended ? 'ended' : elapsed === 0 ? 'pending' : streak > 0 || elapsed === 1 ? 'on' : 'behind';
+  const line = elapsed === 0 ? `Starts ${fmtDay(goal.start)}`
+    : `${ended ? 'Finished' : `Day ${elapsed} of ${HABIT_DAYS}`}: done ${days.size} of ${elapsed} days. Best streak ${best}`;
+  const current = { from: goal.start, to: goal.end, ended, elapsed, total: HABIT_DAYS, daysLeft: ended ? 0 : daysDiff(maxDate(today, goal.start), goal.end) + 1,
+    habit: true, value: days.size, text: `${days.size} / ${HABIT_DAYS}`, bar: elapsed / HABIT_DAYS, status, line, days };
+  return { goal, current, status, streak, best, finished: ended, result: line };
+}
+
+/* The habit you are on (or about to start) */
+function activeHabit(today = todayStr()) {
+  return loadGoals().find(g => g.scope === 'habit' && !g.archived && g.end >= today) || null;
+}
+
+function toggleHabitDay(id, date) {
+  updateGoal(id, g => {
+    const days = new Set(g.days || []);
+    days.has(date) ? days.delete(date) : days.add(date);
+    g.days = [...days].sort();
+  });
+}
+
 /* ----------------------------------------------------------
    Full evaluation for a goal card
    ---------------------------------------------------------- */
 function evaluateGoal(goal, entries, today = todayStr()) {
   const stopAt = goal.archived && goal.archivedOn ? minDate(today, goal.archivedOn) : today;
+
+  if (goal.kind === 'habit') return evalHabit(goal, stopAt);
 
   if (goal.kind === 'deadline') {
     const cur = evalWindow(goal, entries, goal.start, goal.end, stopAt, { progress: true });
@@ -361,14 +509,20 @@ function evaluateGoal(goal, entries, today = todayStr()) {
     result: `Hit ${hits} of ${plural(past.length)}${best ? `, best streak ${plural(best)}` : ''}` };
 }
 
-/* Archive = archived by hand, or a deadline goal that is done or past its date */
-function isGoalArchived(ev) {
+/* Archive = archived by hand, or a deadline goal that is done or past its date.
+   Season, month and habit goals stay put until their period is over (there may
+   still be a stretch to go for). */
+function isGoalArchived(ev, today = todayStr()) {
+  const g = ev.goal;
+  if (g.scope === 'season') return !!g.archived || today > maxDate(seasonById(g.seasonId)?.end || g.end, g.end);
+  if (g.scope) return !!g.archived || today > g.end;
   return !!ev.goal.archived || ev.finished;
 }
 
 /* Earliest date any goal needs entries from */
 function goalsEarliestStart(goals) {
-  const starts = goals.map(g => g.kind === 'deadline' ? g.start : periodBounds(g.kind, g.start).from);
+  if (goals.some(g => g.metric?.key.startsWith('test:'))) return '2000-01-01';   /* the start result can be any age */
+  const starts = goals.map(g => g.kind === 'deadline' || g.kind === 'habit' ? g.start : periodBounds(g.kind, g.start).from);
   /* Weight progress may look back for a start weight */
   return starts.length ? addDays(starts.reduce(minDate), -56) : todayStr();
 }
@@ -380,6 +534,9 @@ const STATUS_CHIP = {
   behind:  ['chip-bad',  'Behind'],
   missed:  ['chip-bad',  'Missed'],
   pending: ['chip-none', 'Not started'],
+  noresult: ['chip-none', 'No result yet'],
+  baseline: ['chip-none', 'Baseline set'],
+  ended:   ['chip-none', 'Finished'],
 };
 function goalChip(status) {
   const [cls, label] = STATUS_CHIP[status] || STATUS_CHIP.pending;
