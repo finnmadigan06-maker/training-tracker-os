@@ -375,7 +375,7 @@ async function quickKcal() {
       const cal = parseSteps(v.cal), pro = parseSteps(v.pro);
       if (cal === null || cal < 300 || cal > 10000) return showToast('Enter calories (kcal).', 'error');
       if (pro === null || pro > 600) return showToast('Enter protein in grams.', 'error');
-      await putEntry({ id: `nutrition-${today}`, date: today, type: 'nutrition', calories: cal, protein: pro });
+      await saveTypedNutrition(today, cal, pro);
       closeModal(); showToast(`${cal.toLocaleString('en-IE')} kcal, ${pro} g saved.`); renderHome();
     } });
 }

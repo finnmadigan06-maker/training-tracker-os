@@ -8,7 +8,7 @@
    Bump CACHE_VERSION when deploying a new build to force refresh.
    ============================================================ */
 
-const CACHE_VERSION = 'tt-v28';
+const CACHE_VERSION = 'tt-v29';
 const FONT_CACHE    = 'tt-fonts-v1';
 
 const APP_SHELL = [
@@ -19,6 +19,7 @@ const APP_SHELL = [
   './js/supabase-config.js',
   './js/sync.js',
   './js/fitbit.js',
+  './js/nutrition.js',
   './js/recovery.js',
   './js/sunday.js',
   './js/config.js',

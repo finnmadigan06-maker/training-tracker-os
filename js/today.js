@@ -529,7 +529,7 @@ async function saveNutrition() {
   const pro = parseSteps(document.getElementById('protein-input')?.value);
   if (cal === null || cal < 300 || cal > 10000) return showToast('Enter calories (kcal).', 'error');
   if (pro === null || pro > 600) return showToast('Enter protein in grams.', 'error');
-  await putEntry({ id: `nutrition-${_selectedDate}`, date: _selectedDate, type: 'nutrition', calories: cal, protein: pro });
+  await saveTypedNutrition(_selectedDate, cal, pro);
   showToast(`${cal.toLocaleString('en-IE')} kcal, ${pro} g protein saved.`);
   renderToday();
 }
@@ -689,7 +689,7 @@ function entryDisplay(e) {
         sub: e.tier.charAt(0).toUpperCase() + e.tier.slice(1) + ' tier' + plannedTag(e),
         value: `+${e.points} pts` };
     case 'nutrition':
-      return { icon: '🍽️', title: 'Calories + protein', sub: `${e.protein} g protein`,
+      return { icon: '🍽️', title: 'Calories + protein', sub: `${e.protein} g protein${e.source === 'mfp' ? ' · from MyFitnessPal' : ''}`,
         value: `${e.calories.toLocaleString('en-IE')} kcal` };
     case 'dessert':
       return { icon: '🍰', title: 'Dessert / treat', sub: null, value: '+1 pt' };

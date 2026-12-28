@@ -16,6 +16,7 @@ function renderSettings() {
   const frag = document.createDocumentFragment();
   frag.appendChild(buildAccountCard());
   frag.appendChild(buildFitbitCard());
+  frag.appendChild(buildMfpCard());
   frag.appendChild(buildDataCard());
   frag.appendChild(buildPhaseCard());
   frag.appendChild(buildDefaultWeekCard());
@@ -437,6 +438,8 @@ function attachSettingsHandlers() {
 
   attachAccountHandlers(body);
   attachFitbitHandlers(body);
+  attachMfpHandlers();
+  if (cloudSignedIn()) mfpCheck();
   cloudOnChange = () => {
     const old = document.getElementById('account-card');
     if (old && !document.getElementById('screen-settings')?.classList.contains('hidden')) {
