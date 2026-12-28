@@ -140,7 +140,7 @@ async function renderHome() {
     const wakes = weekdays.filter(d => { const s = week.find(e => e.type === 'sleep' && e.date === d); return s?.wakeTime && wakeOk(s.wakeTime); }).length;
     const wakeMissed = weekdays.filter(d => d <= today).length - wakes;
     const rec7 = getWeekRec(monday);
-    const fund = rec7.fundSaved ?? 0;
+    const fund = moneySum('fund', all, monday, weekSundayStr(monday));
     const wNow = avgKg(week), wPrev = avgKg(all.filter(e => e.date < monday));
     const dW = wNow !== null && wPrev !== null ? Math.round((wNow - wPrev) * 100) / 100 : null;
     const wTone = dW === null ? 'none' : (dW <= -0.25 && dW >= -0.5) ? 'good' : dW < -0.5 ? 'warn' : dW <= 0 ? 'warn' : 'bad';
@@ -151,9 +151,8 @@ async function renderHome() {
     const bronco = monthBest('broncoSec', monthKey, Math.min);
     const bench  = monthBest('benchKg', monthKey);
     const squat  = monthBest('squatKg', monthKey);
-    const weeks  = loadWeeks();
-    const monthMondays = Object.keys(weeks).filter(m => m.slice(0, 7) === monthKey);
-    const moneyMonth = monthMondays.reduce((s, m) => s + (weeks[m].fundSaved || 0) + (weeks[m].sideIncome || 0), 0);
+    const monthE = await getEntriesByDateRange(`${monthKey}-01`, today);
+    const moneyMonth = moneySum('fund', monthE, `${monthKey}-01`, today) + moneySum('income', monthE, `${monthKey}-01`, today);
     const mondaysInMonth = (() => { let n = 0; const d = strToDate(`${monthKey}-01`); while (d.getMonth() === strToDate(`${monthKey}-01`).getMonth()) { if (d.getDay() === 1) n++; d.setDate(d.getDate() + 1); } return n; })();
     const target = { bronco: metricTarget('bronco'), bench: metricTarget('bench').value, squat: metricTarget('squat').value };
     const habit = activeHabit(today);
@@ -203,7 +202,7 @@ async function renderHome() {
           ${kpiRow({ go: 'training', label: 'Sessions', value: plan ? `${prog.done} / ${prog.planned}` : 'no plan',
             frac: prog.planned ? prog.done / prog.planned : 0, tone: prog.missed.length ? 'bad' : prog.done ? 'good' : 'none' })}
           ${kpiRow({ label: `${t.wake} wakes`, value: `${wakes} / 5`, frac: wakes / 5, tone: wakeMissed > 0 ? 'warn' : wakes ? 'good' : 'none' })}
-          ${kpiRow({ label: 'Emergency fund', value: `€${fmtInt(fund)} / €${fmtInt(t.fundWeekly)}`, frac: fund / t.fundWeekly, tone: fund >= t.fundWeekly ? 'good' : fund ? 'warn' : 'none' })}
+          ${kpiRow({ go: 'money', label: 'Emergency fund', value: `${eur(fund)} / €${fmtInt(t.fundWeekly)}`, frac: fund / t.fundWeekly, tone: fund >= t.fundWeekly ? 'good' : fund > 0 ? 'warn' : 'none' })}
           ${kpiRow({ go: 'body', label: 'Weight', value: wNow === null ? '--' : `${wNow.toFixed(1)}${dW !== null ? ` (${dW > 0 ? '+' : ''}${dW.toFixed(2)})` : ''}`,
             frac: dW === null ? 0 : wTone === 'good' ? 1 : 0.5, tone: wTone })}
           ${kpiRow({ label: 'Fatigued shooting', value: typeof rec7.shooting === 'number' ? `${rec7.shooting} / ${sh.max}` : `-- / ${sh.max}`,
@@ -215,7 +214,7 @@ async function renderHome() {
         <div><span>Bronco</span><b class="mono">${bronco ? fmtMmss(bronco) : '--'}</b><i>${target.bronco.goal ? 'goal' : 'beat'} ${fmtMmss(target.bronco.value)}</i></div>
         <div><span>Bench</span><b class="mono">${bench ? fmt1(bench) : '--'}</b><i>/ ${fmt1(target.bench)} kg</i></div>
         <div><span>Squat</span><b class="mono">${squat ? fmt1(squat) : '--'}</b><i>${target.squat ? `/ ${fmt1(target.squat)} kg` : 'no goal'}</i></div>
-        <div><span>Money</span><b class="mono">€${fmtInt(moneyMonth)}</b><i>/ €${fmtInt(t.fundWeekly * mondaysInMonth)}</i></div>
+        <div data-go="money" role="button" tabindex="0"><span>Money</span><b class="mono">${fmtInt(moneyMonth) === '0' ? '€0' : eur(Math.round(moneyMonth))}</b><i>/ €${fmtInt((t.fundWeekly + (t.sideIncomeWeekly || 0)) * mondaysInMonth)}</i></div>
       </div>
 
       ${cd ? `<div class="countdown"><span>${escapeHtml(cd.label)} · ${fmtDate(cd.date)}</span><b class="mono">${daysDiff(today, cd.date)}</b><span>days</span></div>` : ''}
@@ -249,7 +248,8 @@ function refreshHomeIfVisible() {
 function attachHomeHandlers(body) {
   const today = todayStr();
 
-  body.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', () => {
+  body.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', e => {
+    e.stopPropagation();   /* Money sits inside the Metrics strip */
     if (el.dataset.go === 'metrics') { _progView = 'metrics'; return showScreen('progress'); }
     showScreen(el.dataset.go);
   }));

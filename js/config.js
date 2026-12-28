@@ -204,6 +204,8 @@ const DEFAULT_CONFIG = {
     wake:          '05:30',   /* weekdays */
     wakeGraceMin:  10,        /* up by 5:40 still counts */
     fundWeekly:    250,       /* euro into the emergency fund a week */
+    fundGoal:      6000,      /* emergency fund goal */
+    sideIncomeWeekly: 0,      /* side income a week, 0 = not set */
     weightKg:      71,
     weightBy:      '2027-03-01',
     photosUrl:     '',        /* progress photos album (link only) */
@@ -213,6 +215,14 @@ const DEFAULT_CONFIG = {
   plan: {
     firstWeek: '2026-12-28',
     template: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] },
+  },
+
+  /* Side income sources (gone: deleted, name kept for old entries) */
+  money: {
+    sources: [
+      { id: 'astro', name: 'Astro Series' }, { id: 'cashpub', name: 'Cash pub job' }, { id: 'haulage', name: 'Haulage' },
+      { id: 'stringing', name: 'Racket stringing' }, { id: 'other', name: 'Other' },
+    ],
   },
 
   /* Monster tracker money saved (weekly target is per week, see monsters.js) */
@@ -323,8 +333,10 @@ function saveConfig() {
 
 function resetConfig() {
   const seasons = CONFIG.seasons;   /* past goals are grouped by these: never reset */
+  const sources = CONFIG.money?.sources;   /* old side income points at these */
   CONFIG = deepClone(DEFAULT_CONFIG);
   if (seasons?.length) CONFIG.seasons = seasons;
+  if (sources?.length) CONFIG.money.sources = sources;
   saveConfig();
 }
 

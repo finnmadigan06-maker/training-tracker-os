@@ -1589,3 +1589,23 @@ button.phase-badge:active { opacity: 0.75; }
 .metric-list { margin-top: 8px; }
 .metric-list summary { font-size: 13px; font-weight: 700; color: var(--accent); min-height: 40px; display: flex; align-items: center; cursor: pointer; }
 .pb-badge { font-size: 12px; font-weight: 700; color: var(--green); }
+
+/* ----------------------------------------------------------
+   Money
+   ---------------------------------------------------------- */
+#money-body .big-stat b { font-size: 20px; overflow-wrap: anywhere; }
+.money-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.money-sub { font-size: 13px; font-weight: 700; margin: 16px 0 8px; }
+.src-row { padding: 8px 0; }
+.src-top, .src-total, .nw-part, .nw-fund { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; }
+.src-top span, .nw-part span { min-width: 0; overflow-wrap: anywhere; }
+.src-bar { margin: 4px 0; }
+.src-bar i { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.src-sub, .nw-part i { font-size: 12px; font-style: normal; color: var(--text-secondary); }
+.nw-part i { display: block; }
+.src-total { border-top: 1px solid var(--card-border); padding-top: 8px; font-weight: 700; }
+.nw-part { padding: 8px 0; border-bottom: 1px solid var(--card-border); }
+.nw-fund { padding: 10px 12px; border-radius: 10px; background: var(--bg); }
+.nw-asset { display: grid; grid-template-columns: 1fr 110px 40px; gap: 6px; margin-bottom: 6px; }
+.nw-asset .input-field { width: 100%; min-width: 0; }
+.nw-asset.src-edit { grid-template-columns: 1fr auto; align-items: center; }

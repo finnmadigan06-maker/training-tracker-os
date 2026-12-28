@@ -62,6 +62,8 @@ const GOAL_METRICS = {
                         value: es => sumBy(es, e => e.type === 'recovery' ? (e.stretchMin || 0) : 0) },
   'total:steps':      { group: 'Totals', label: 'Steps', unit: 'steps', mode: 'count', whole: true,
                         value: es => sumBy(Object.values(stepsByDate(es)), s => s) },
+  'total:income':     { group: 'Money', label: 'Side income', unit: '', mode: 'count' },
+  'total:fund':       { group: 'Money', label: 'Saved to emergency fund', unit: '', mode: 'count' },
   'avg:steps':        { group: 'Averages', label: 'Avg daily steps', unit: 'steps', mode: 'level', whole: true,
                         value: es => { const v = avgOrNull(Object.values(stepsByDate(es))); return v === null ? null : Math.round(v); } },
   'avg:bedHours':     { group: 'Averages', label: 'Avg hours asleep', unit: 'h', mode: 'level',
@@ -123,6 +125,7 @@ function fmtGoalValue(goal, v) {
   if (v === null || v === undefined) return '--';
   const k = goal.metric.key;
   if (k.startsWith('test:')) return METRICS[k.slice(5)].fmt(v);
+  if (k === 'total:income' || k === 'total:fund') return eur(v);
   if (k === 'avg:bedHours') return fmtHours(v);
   if (k === 'avg:steps' || k === 'total:steps') return Math.round(v).toLocaleString('en-IE');
   if (k === 'weight') return v.toFixed(1);
@@ -166,6 +169,7 @@ function goalValue(goal, entries, from, to) {
     return sumBy((goal.manualLog || []).filter(l => l.date >= from && l.date <= to), l => l.delta);
   }
   if (k === 'limit:monsters') return monsterCount(from, to);   /* kept outside the entries store */
+  if (k === 'total:income' || k === 'total:fund') return moneySum(k.slice(6), entries, from, to);
   const es = entriesBetween(entries, from, to);
   if (k === 'weight') {
     return avgOrNull(es.filter(e => e.type === 'bodyweight').map(e => e.kg));

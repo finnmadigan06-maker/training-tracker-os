@@ -246,36 +246,9 @@ function shootingRowHtml(mondayStr) {
     </div>`;
 }
 
-/* Money this week: emergency fund (target in Settings) and side income */
-function moneyRowHtml(mondayStr) {
-  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), t = CONFIG.targets.fundWeekly;
-  const total = Object.values(weeks).reduce((s, w) => s + (w.fundSaved || 0), 0);
-  const hit = typeof rec.fundSaved === 'number' && rec.fundSaved >= t;
-  return `
-    <div class="wc-row">
-      <div class="wc-head">
-        <div class="form-label">Emergency fund
-          <div class="form-sublabel">€ saved this week. Target €${t}</div></div>
-        <div class="wc-inputs">
-          <input type="number" step="1" min="0" max="100000" inputmode="decimal"
-            class="input-field input-field-sm" id="wc-fund" placeholder="€"
-            value="${rec.fundSaved ?? ''}" style="width:80px;">
-        </div>
-      </div>
-      <div class="wc-head" style="margin-top:8px;">
-        <div class="form-label">Side income
-          <div class="form-sublabel">€ earned this week</div></div>
-        <div class="wc-inputs">
-          <input type="number" step="1" min="0" max="100000" inputmode="decimal"
-            class="input-field input-field-sm" id="wc-income" placeholder="€"
-            value="${rec.sideIncome ?? ''}" style="width:80px;">
-        </div>
-      </div>
-      <div class="wc-chips">
-        ${typeof rec.fundSaved === 'number' ? `<span class="chip chip-${hit ? 'good' : 'warn'}">● €${fmt1(rec.fundSaved)} / €${t}</span>` : ''}
-        <span class="wc-note">Fund total €${fmt1(total)}</span>
-      </div>
-    </div>`;
+/* Money this week: entries live in money.js, filled in by fillWeekMoney */
+function moneyRowHtml() {
+  return '<div class="wc-row" id="wc-money"></div>';
 }
 
 /* ----------------------------------------------------------
@@ -347,13 +320,7 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
   card.querySelector('#wc-shoot-l').addEventListener('change', saveShooting);
   card.querySelector('#wc-shoot-r').addEventListener('change', saveShooting);
 
-  const money = (id, field, label) => card.querySelector(id).addEventListener('change', () => {
-    const v = num(id);
-    if (v !== null && (isNaN(v) || v < 0)) return showToast('Enter an amount in euro.', 'error');
-    save({ [field]: v === null ? null : Math.round(v * 100) / 100 }, v === null ? `${label} cleared.` : `${label} saved.`);
-  });
-  money('#wc-fund', 'fundSaved', 'Emergency fund');
-  money('#wc-income', 'sideIncome', 'Side income');
+  fillWeekMoney(card, mondayStr);
 
   card.querySelector('#wc-bronco').addEventListener('change', e => {
     const raw = e.target.value.trim();

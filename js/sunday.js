@@ -103,8 +103,11 @@ async function reviewNumbers(monday, data) {
   row('Drinks', `${data.drinksPoints} pts`, `${ds.drinksGreenMax} or fewer`, data.drinksPoints <= ds.drinksGreenMax);
 
   /* Fund */
-  const fund = getWeekRec(monday).fundSaved;
-  row('Emergency fund', fund !== undefined ? `€${fund}` : '--', `€${t.fundWeekly}`, fund !== undefined ? fund >= t.fundWeekly : false);
+  const cash = await getEntriesByDateRange(monday, sunday);
+  const fund = moneySum('fund', cash, monday, sunday), side = moneySum('income', cash, monday, sunday);
+  row('Emergency fund', eur(fund), eur(t.fundWeekly), fund >= t.fundWeekly);
+  if (t.sideIncomeWeekly > 0) row('Side income', eur(side), eur(t.sideIncomeWeekly), side >= t.sideIncomeWeekly);
+  else if (side) row('Side income', eur(side), '', null);
 
   /* Recovery light */
   const nights = await loadRecoveryNights(sunday, 60);

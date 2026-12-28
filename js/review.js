@@ -96,7 +96,8 @@ function buildMonthReview(all) {
 function buildMonthNav(all) {
   const [y, m] = _reviewMonth.split('-').map(Number);
   const atNow  = _reviewMonth >= todayStr().slice(0, 7);
-  const first  = all.length ? all.filter(e => e.type !== 'test' || all.length === 1).map(e => e.date).reduce(minDate).slice(0, 7) : _reviewMonth;
+  const logs   = all.filter(e => !SIDE_TYPES.has(e.type));
+  const first  = logs.length ? logs.map(e => e.date).reduce(minDate).slice(0, 7) : _reviewMonth;
   const atFirst = _reviewMonth <= first;
   const weeks  = monthMondays(_reviewMonth);
   const span   = weeks.length ? `Weeks ${fmtDay(weeks[0])} to ${fmtDay(weekSundayStr(weeks[weeks.length - 1]))}` : '';

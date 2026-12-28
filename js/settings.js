@@ -20,6 +20,7 @@ function renderSettings() {
   frag.appendChild(buildPhaseCard());
   frag.appendChild(buildDefaultWeekCard());
   frag.appendChild(buildTargetsCard());
+  frag.appendChild(buildSourcesCard());
   frag.appendChild(buildGymCard());
   frag.appendChild(buildActivitiesCard());
   frag.appendChild(buildRecoveryCard());
@@ -112,6 +113,8 @@ function buildTargetsCard() {
     ${sRow('Wake grace', 'minutes after the wake target that still count', 'targets.wakeGraceMin', t.wakeGraceMin, 0, 60)}
     ${head('Weekly')}
     ${sRow('Emergency fund', '€ a week', 'targets.fundWeekly', t.fundWeekly, 0, 10000, false, '', 5)}
+    ${sRow('Side income', '€ a week (0 = not set)', 'targets.sideIncomeWeekly', t.sideIncomeWeekly, 0, 10000, false, '', 5)}
+    ${sRow('Emergency fund goal', '€ in total', 'targets.fundGoal', t.fundGoal, 0, 1000000, false, '', 50)}
     ${head('Body and tests')}
     ${sRow('Weight target', 'kg', 'targets.weightKg', t.weightKg, 40, 200, false, '', 0.1)}
     ${sRowStr('Weight target by', 'date', 'targets.weightBy', t.weightBy, 'date')}
@@ -352,6 +355,8 @@ function attachSettingsHandlers() {
     inp.addEventListener('change', () => handleConfigChange(inp));
     inp.addEventListener('input',  () => handleConfigChange(inp, true));
   });
+
+  attachSourcesHandlers(body);
 
   /* Time and date settings */
   body.querySelectorAll('.settings-input[data-spath]').forEach(inp => inp.addEventListener('change', () => {

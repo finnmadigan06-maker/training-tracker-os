@@ -26,7 +26,14 @@ const ENTRY_TYPES = {
   BODYWEIGHT: 'bodyweight',
   STEPS:      'steps',
   TEST:       'test',      /* tests, lifts, skill scores: see metrics.js */
+  FUND:       'fund',      /* money: see money.js */
+  INCOME:     'income',
+  NETWORTH:   'networth',
 };
+
+/* Not part of the training log: these never count as a logged day or
+   stretch the week history back */
+const SIDE_TYPES = new Set(['test', 'fund', 'income', 'networth']);
 
 let _db = null;
 
@@ -326,7 +333,7 @@ function setWeekRec(monday, patch) {
    ---------------------------------------------------------- */
 async function lockWeekPhases() {
   const all = await getAllEntries();
-  const dates = all.filter(e => e.type !== 'test').map(e => e.date).filter(Boolean);
+  const dates = all.filter(e => !SIDE_TYPES.has(e.type)).map(e => e.date).filter(Boolean);
   if (!dates.length) return 0;
   const weeks = loadWeeks();
   const current = weekStartStr(todayStr());
