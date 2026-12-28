@@ -121,7 +121,7 @@ function buildTargetsCard() {
     ${sRow('Weight target', 'kg', 'targets.weightKg', t.weightKg, 40, 200, false, '', 0.1)}
     ${sRowStr('Weight target by', 'date', 'targets.weightBy', t.weightBy, 'date')}
     ${sRowStr('Progress photos', 'link to your album', 'targets.photosUrl', escapeHtml(t.photosUrl || ''), 'url')}
-    ${sRow('Squat goal', 'kg top set (0 = not set)', 'weeklyChecks.squat.goal', c.squat.goal, 0, 500, false, '', 2.5)}
+    ${sRow('Squat goal', 'kg, est. 1RM (0 = not set)', 'weeklyChecks.squat.goal', c.squat.goal, 0, 500, false, '', 2.5)}
     ${sRow('Shooting test', 'scored out of (half per side)', 'weeklyChecks.shooting.max', c.shooting.max, 2, 100, false, '', 2)}
     ${sRow('Shooting target', 'score (0 = not set)', 'weeklyChecks.shooting.target', c.shooting.target, 0, 100, true)}
     <div class="form-sublabel" style="margin-top:8px;">Bench, Bronco and Monster targets are in their own sections. A season goal on Progress → Goals replaces the matching target here.</div>`);
@@ -196,10 +196,10 @@ async function saveSchedule(sched, msg) {
 function buildWeeklyChecksSettingsCard() {
   const b = CONFIG.weeklyChecks.bench, r = CONFIG.weeklyChecks.bronco;
   return card('Weekly checks', `
-    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:4px 0 2px;">Bench e1RM (kg x (1 + reps / 30))</div>
-    ${sRow('Green from', 'kg e1RM', 'weeklyChecks.bench.green', b.green, 1, 400, false, '', 0.5)}
-    ${sRow('Amber from', 'kg e1RM (below = red)', 'weeklyChecks.bench.amber', b.amber, 1, 400, false, '', 0.5)}
-    ${sRow('Goal', 'kg top set', 'weeklyChecks.bench.goal', b.goal, 1, 400, false, '', 0.5)}
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:4px 0 2px;">Bench, est. 1RM (kg x (1 + reps / 30))</div>
+    ${sRow('Green from', 'kg est. 1RM', 'weeklyChecks.bench.green', b.green, 1, 400, false, '', 0.5)}
+    ${sRow('Amber from', 'kg est. 1RM (below = red)', 'weeklyChecks.bench.amber', b.amber, 1, 400, false, '', 0.5)}
+    ${sRow('Goal', 'kg, tested 1RM', 'weeklyChecks.bench.goal', b.goal, 1, 400, false, '', 0.5)}
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">Bronco (seconds)</div>
     ${sRow('Green under', `seconds (${fmtMmss(r.green)})`, 'weeklyChecks.bronco.green', r.green, 60, 900)}
     ${sRow('Amber up to', `seconds (${fmtMmss(r.amber)}, slower = red)`, 'weeklyChecks.bronco.amber', r.amber, 60, 900)}

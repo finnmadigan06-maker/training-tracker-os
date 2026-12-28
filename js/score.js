@@ -285,8 +285,9 @@ function bodyPointsReverse(change) {
    Weekly checks: bench e1RM and Bronco time bands
    (not part of the Week Score)
    ---------------------------------------------------------- */
+/* Epley, to the nearest 0.5 kg. One rep is a tested 1RM: the weight itself */
 function estimated1RM(kg, reps) {
-  return kg * (1 + reps / 30);
+  return reps === 1 ? kg : Math.round(kg * (1 + reps / 30) * 2) / 2;
 }
 
 /* 'good' | 'warn' | 'bad' */
@@ -817,11 +818,14 @@ function runScoringChecks() {
   }
 
   /* Bench e1RM (brief examples; colours use the default thresholds) */
-  ok('e1RM 87.5 x 3', estimated1RM(87.5, 3), 96.25);
+  ok('e1RM 87.5 x 3', estimated1RM(87.5, 3), 96.5);
   ok('e1RM 85 x 3',   estimated1RM(85, 3),   93.5);
-  ok('e1RM 82.5 x 3', estimated1RM(82.5, 3), 90.75);
+  ok('e1RM 82.5 x 3', estimated1RM(82.5, 3), 91);
+  ok('e1RM 37.5 x 10', estimated1RM(37.5, 10), 50);
+  ok('e1RM 40 x 3',    estimated1RM(40, 3),    44);
+  ok('1 rep = tested', estimated1RM(107.5, 1), 107.5);
   if (JSON.stringify(CONFIG.weeklyChecks) === JSON.stringify(DEFAULT_CONFIG.weeklyChecks)) {
-    okStr('Bench 107.5 x 1 green', benchBand(estimated1RM(107.5, 1)), 'good');   /* 111.1 */
+    okStr('Bench 107.5 x 1 green', benchBand(estimated1RM(107.5, 1)), 'good');   /* tested */
     okStr('Bench 100 x 2 green',   benchBand(estimated1RM(100, 2)),   'good');   /* 106.7 */
     okStr('Bench 97.5 x 2 amber',  benchBand(estimated1RM(97.5, 2)),  'warn');   /* 104.0 */
     okStr('Bench 95 x 2 amber',    benchBand(estimated1RM(95, 2)),    'warn');   /* 101.3 */

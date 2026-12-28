@@ -211,17 +211,17 @@ async function renderTraining() {
   const plan = ensurePlan(monday);
   const prog = plan ? planProgress(plan, monday, sessions.filter(e => e.date >= monday), today) : null;
   const thisLoad = totals[totals.length - 1]?.load ?? 0;
-  const weeks = loadWeeks();
-  const best = f => { const v = Object.values(weeks).map(w => w[f]).filter(x => typeof x === 'number'); return v.length ? Math.max(...v) : null; };
-  const bench = best('benchKg'), squat = best('squatKg');
+  const tests = await getEntriesByType('test');
+  const bench = testedBest('bench', tests)?.kg, squat = bestSet(liftSets('squat', tests))?.est;
   const benchT = metricTarget('bench').value, squatT = metricTarget('squat').value;
 
   const chart = weeklyColumns({ unit: 'load', bars: totals.map(t => ({ x: t.m, y: t.load,
     tip: `<b>Week of ${fmtDate(t.m)}</b><br>${fmt1(t.load)} load<br>${t.n} session${t.n === 1 ? '' : 's'}, ${fmtMinutes(t.min)}` })) });
 
-  const topSets = Object.keys(weeks).filter(m => m >= fromMon && (weeks[m].benchKg || weeks[m].squatKg)).sort().reverse().map(m => `
-    <div class="entry-row"><span>w/c ${strToDate(m).getDate()} ${MONTH_SHORT[strToDate(m).getMonth()]}</span>
-      <span class="mono">${weeks[m].benchKg ? `Bench ${fmt1(weeks[m].benchKg)}x${weeks[m].benchReps ?? '?'}` : ''}${weeks[m].benchKg && weeks[m].squatKg ? ' · ' : ''}${weeks[m].squatKg ? `Squat ${fmt1(weeks[m].squatKg)}x${weeks[m].squatReps ?? '?'}` : ''}</span></div>`).join('');
+  const topSets = Object.keys(LIFTS).flatMap(l => liftSets(l, tests)).filter(s => s.date >= fromMon)
+    .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0).map(s => `
+    <div class="entry-row"><span>${metricDateLabel(s)}</span><span class="entry-main">${LIFTS[s.lift].label}</span>
+      <b class="mono">${setText(s)}<span class="set-est">${estText(s)}</span></b></div>`).join('');
 
   const totalRows = totals.slice().reverse().map(t => `
     <tr><td>${fmtDate(t.m)}</td><td class="mono">${t.n}</td><td class="mono">${fmtMinutes(t.min)}</td><td class="mono">${fmt1(t.load)}</td></tr>`).join('');
@@ -238,8 +238,8 @@ async function renderTraining() {
       <div class="big-stats four">
         ${bigStat(prog ? `${prog.done}/${prog.planned}` : '--', 'Sessions', 'planned, this week')}
         ${bigStat(fmt1(thisLoad), 'Load', 'this week')}
-        ${bigStat(bench ? fmt1(bench) : '--', 'Bench (kg)', `goal ${fmt1(benchT)}`)}
-        ${bigStat(squat ? fmt1(squat) : '--', 'Squat (kg)', squatT ? `goal ${fmt1(squatT)}` : 'no goal set')}
+        ${bigStat(bench ? fmt1(bench) : '--', 'Bench 1RM (kg)', `goal ${fmt1(benchT)}`)}
+        ${bigStat(squat ? fmt1(squat) : '--', 'Squat est. (kg)', squatT ? `goal ${fmt1(squatT)}` : 'no goal set')}
       </div>
     </div>
     <div class="card">
@@ -251,7 +251,7 @@ async function renderTraining() {
       <div class="card-title">Weekly totals</div>
       <table class="mig-table totals-table"><thead><tr><th>Week of</th><th>Sessions</th><th>Time</th><th>Load</th></tr></thead><tbody>${totalRows}</tbody></table>
     </div>
-    ${topSets ? `<div class="card"><div class="card-title">Top sets</div>${topSets}</div>` : ''}
+    ${topSets ? `<div class="card"><div class="card-title">Lifts</div>${topSets}</div>` : ''}
     <div class="card">
       <div class="card-title">Sessions</div>
       <p class="form-sublabel" style="margin-bottom:6px;">Load = minutes x RPE / 10. Tap a session to edit it.</p>

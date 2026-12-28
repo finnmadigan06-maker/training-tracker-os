@@ -2,11 +2,16 @@
    METRICS  --  tests, lifts and skill scores (Progress > Metrics)
 
    Where results live:
-     Bronco, bench, squat, fatigued shooting: the week records
-       (same numbers as the Week tab's weekly checks). The day it was
-       done is kept in rec.testDates[key] when known.
+     Bronco, fatigued shooting: the week records (same numbers as the
+       Week tab's weekly checks). The day it was done is kept in
+       rec.testDates[key] when known.
      Everything else: entries { type: 'test', metric, date, value,
        reps?, L?, R?, at }
+
+   Lifts: every set is one entry, value = kg, plus reps. Bench and squat
+   sets saved as weekly checks before Dec 2026 stay in the week records
+   and count like any other set. The estimated 1RM is worked out, never
+   stored. A set of 1 is a tested 1RM.
 
    PBs are never stored: a result is a PB when it beat every result
    before it, so fixing or deleting a result always flows through.
@@ -21,12 +26,14 @@ const METRICS = {
                fmt: v => v.toFixed(2), hint: 'seconds, e.g. 3.05', dp: 2 },
   jump:      { label: 'Single-leg broad jump', group: 'Tests', unit: 'cm', input: 'sides', min: 30, max: 400, pad: 10, whole: true,
                fmt: v => fmt1(v), hint: 'cm, each leg', dp: 1, note: 'Goals count your weaker leg.' },
-  bench:     { label: 'Bench top set', group: 'Lifts', unit: 'kg', input: 'lift', min: 1, max: 400, pad: 2.5,
-               week: { value: 'benchKg', reps: 'benchReps' }, fmt: v => fmt1(v), hint: 'kg x reps', dp: 1 },
-  squat:     { label: 'Squat top set', group: 'Lifts', unit: 'kg', input: 'lift', min: 1, max: 500, pad: 2.5,
-               week: { value: 'squatKg', reps: 'squatReps' }, fmt: v => fmt1(v), hint: 'kg x reps', dp: 1 },
-  rdl:       { label: 'RDL top set', group: 'Lifts', unit: 'kg', input: 'lift', min: 1, max: 500, pad: 2.5,
-               fmt: v => fmt1(v), hint: 'kg x reps', dp: 1 },
+  bench:     { label: 'Bench 1RM', group: 'Lifts', unit: 'kg', input: 'lift', lift: 'bench', reps: 1, min: 1, max: 400, pad: 2.5,
+               fmt: v => fmt1(v), dp: 2, sub: 'Tested singles only. Estimates never count here.' },
+  bench5:    { label: 'Bench 5RM', group: 'Lifts', unit: 'kg', input: 'lift', lift: 'bench', reps: 5, min: 1, max: 400, pad: 2.5,
+               fmt: v => fmt1(v), dp: 2, sub: 'Your best set of 5' },
+  squat:     { label: 'Squat est. 1RM', group: 'Lifts', unit: 'kg', input: 'lift', lift: 'squat', min: 1, max: 500, pad: 2.5,
+               fmt: v => fmt1(v), dp: 2, sub: 'From every set. A single counts as tested.' },
+  rdl:       { label: 'RDL est. 1RM', group: 'Lifts', unit: 'kg', input: 'lift', lift: 'rdl', min: 1, max: 500, pad: 2.5,
+               fmt: v => fmt1(v), dp: 2, sub: 'From every set. A single counts as tested.' },
   winCurl:   { label: 'Win-curl-shoot', group: 'Skills', unit: '/ 10', input: 'num', min: 0, max: 10, pad: 1, whole: true,
                fmt: _whole, hint: 'score out of 10' },
   easyPts:   { label: '15 easy points', group: 'Skills', unit: '/ 15', input: 'num', min: 0, max: 15, pad: 1, whole: true,
@@ -38,11 +45,72 @@ const METRICS = {
                week: { value: 'shooting', L: 'shootingL', R: 'shootingR' }, fmt: _whole, hint: "Saturday's test, each side" },
 };
 
+/* week: where sets saved before Dec 2026 live in the week records */
+const LIFTS = {
+  bench: { label: 'Bench', week: { value: 'benchKg', reps: 'benchReps' } },
+  squat: { label: 'Squat', week: { value: 'squatKg', reps: 'squatReps' } },
+  rdl:   { label: 'RDL' },
+};
+
+/* ----------------------------------------------------------
+   Every set of a lift, oldest first. Each has kg, reps, est (null
+   without reps), tested (1 rep) and pbs: what it beat at the time
+     'tested' heaviest single, 'rep' heaviest at that rep count,
+     'est' best estimated 1RM
+   ---------------------------------------------------------- */
+function liftSets(lift, entries) {
+  const f = LIFTS[lift].week, weeks = loadWeeks();
+  const old = !f ? [] : Object.keys(weeks).filter(w => typeof weeks[w][f.value] === 'number').map(w => {
+    const rec = weeks[w], on = rec.testDates?.[lift];
+    const known = on && weekStartStr(on) === w;
+    return { id: `week-${w}`, monday: w, date: known ? on : w, weekOnly: !known, value: rec[f.value], reps: rec[f.reps] };
+  });
+  const list = [...old, ...entries.filter(e => e.type === 'test' && e.metric === lift && typeof e.value === 'number').map(e => ({ ...e }))]
+    .sort((a, b) => a.date !== b.date ? (a.date < b.date ? -1 : 1) : ((a.at || '') < (b.at || '') ? -1 : 1));
+
+  let est = null, tested = null;
+  const atReps = {};
+  list.forEach(s => {
+    s.kg = s.value; s.lift = lift; s.pbs = [];
+    s.tested = s.reps === 1;
+    s.est = s.reps > 0 ? estimated1RM(s.kg, s.reps) : null;
+    if (s.est === null) return;
+    if (s.tested) {
+      if (tested !== null ? s.kg > tested : est !== null && s.est > est) s.pbs.push('tested');
+      tested = Math.max(tested ?? 0, s.kg);
+    } else {
+      if (est !== null && s.est > est) s.pbs.push('est');
+      if (atReps[s.reps] && s.kg > atReps[s.reps]) s.pbs.push('rep');
+      atReps[s.reps] = Math.max(atReps[s.reps] || 0, s.kg);
+    }
+    est = Math.max(est ?? 0, s.est);
+  });
+  return list;
+}
+
+const setText = s => `${fmt1(s.kg)} x ${s.reps ?? '?'}`;
+const estText = s => s.est === null ? '' : s.tested ? 'tested' : `est. ${fmt1(s.est)}`;
+const bestSet = (sets, by = 'est') => sets.filter(s => s[by] !== null).reduce((b, s) => !b || s[by] > b[by] ? s : b, null);
+
+/* Heaviest single ever (the earliest one at that weight), or null */
+function testedBest(lift, entries) { return bestSet(liftSets(lift, entries).filter(s => s.tested), 'kg'); }
+
+/* "tested 1RM", "5-rep PB", "best est. 1RM" */
+const PB_SHORT = s => s.pbs.map(p => ({ tested: 'tested 1RM', rep: `${s.reps} reps`, est: 'est. 1RM' })[p]).join(' + ');
+function setPbText(s) {
+  return s.pbs.map(p => ({ tested: `tested 1RM ${fmt1(s.kg)} kg`, est: `est. 1RM ${fmt1(s.est)} kg`,
+    rep: `best ${s.reps}-rep set, ${fmt1(s.kg)} kg` })[p]).join(' and ');
+}
+
 /* ----------------------------------------------------------
    Results, oldest first, with pb / first flags
    ---------------------------------------------------------- */
 function metricResults(key, entries) {
   const m = METRICS[key];
+  if (m.lift) {   /* bench 1RM and 5RM read the weight; the others the estimated 1RM */
+    return liftSets(m.lift, entries).filter(s => m.reps ? s.reps === m.reps : s.est !== null)
+      .map(s => ({ ...s, value: m.reps ? s.kg : s.est, pb: m.reps ? s.pbs.some(p => p !== 'est') : s.pbs.length > 0 }));
+  }
   let list;
   if (m.week) {
     const weeks = loadWeeks();
@@ -68,8 +136,7 @@ function metricResults(key, entries) {
       if (r.pb) r.pbNote = l && rt ? 'both legs' : l ? 'left' : 'right';
       bestL = Math.max(bestL ?? -Infinity, r.L); bestR = Math.max(bestR ?? -Infinity, r.R);
     } else {
-      r.pb = !!best && (beats(r.value, best.value)
-        || (m.input === 'lift' && r.value === best.value && r.reps > best.reps));
+      r.pb = !!best && beats(r.value, best.value);
     }
     if (!best || r.pb || beats(r.value, best.value)) best = r;
   });
@@ -80,7 +147,7 @@ const metricDateLabel = r => r.weekOnly ? `w/c ${fmtDay(r.date)}` : fmtDate(r.da
 
 function metricResultText(key, r) {
   const m = METRICS[key];
-  if (m.input === 'lift') return `${m.fmt(r.value)} x ${r.reps ?? '?'}`;
+  if (m.lift) return m.reps ? setText(r) : `${setText(r)}, ${estText(r)}`;
   if (m.input === 'sides' && typeof r.L === 'number') {
     return m.sum ? `${r.value} (L ${r.L}, R ${r.R})` : `L ${m.fmt(r.L)} · R ${m.fmt(r.R)}`;
   }
@@ -140,8 +207,20 @@ function clearWeekResult(key, monday) {
   setWeekRec(monday, { ...Object.fromEntries(Object.values(f).map(x => [x, null])), testDates: testDatesWith(monday, key, null) });
 }
 
+function clearWeekSet(lift, monday) {
+  const f = LIFTS[lift].week;
+  setWeekRec(monday, { [f.value]: null, [f.reps]: null, testDates: testDatesWith(monday, lift, null) });
+}
+
 async function saveMetricResult(key, v, date, existing) {
   const m = METRICS[key];
+  if (m.lift) {   /* editing an old weekly set turns it into a normal one */
+    const e = { id: existing && !existing.monday ? existing.id : newId(), date, type: 'test', metric: m.lift,
+      at: existing?.at || new Date().toISOString(), ...v };
+    await putEntry(e);
+    if (existing?.monday) clearWeekSet(m.lift, existing.monday);
+    return e.id;
+  }
   if (m.week) {
     const monday = weekStartStr(date);
     if (existing && existing.monday !== monday) clearWeekResult(key, existing.monday);
@@ -156,37 +235,53 @@ async function saveMetricResult(key, v, date, existing) {
 
 /* Toast for a saved result: says so when it is a PB */
 function announceResult(key, id, entries, fallback) {
+  const lift = METRICS[key].lift;
+  if (lift) {
+    const s = liftSets(lift, entries).find(x => x.id === id);
+    const name = LIFTS[lift].label;
+    return showToast(s?.pbs.length ? `🏆 New PB: ${name} ${setPbText(s)}` : `${name} ${setText(s)} saved (${estText(s)}).`, 'success');
+  }
   const r = metricResults(key, entries).find(x => x.id === id);
   if (r?.pb) showToast(`🏆 New PB: ${METRICS[key].label} ${metricResultText(key, r)}`, 'success');
   else showToast(fallback, 'success');
 }
 
-function openMetricModal(key, existing = null) {
+function openMetricModal(key, existing = null, date = null) {
   const m = METRICS[key];
   const f = (id, label, val, ph = '') => `
     <label class="goal-field" style="flex:1;min-width:0;"><span>${label}</span>
       <input type="text" inputmode="decimal" autocomplete="off" class="input-field mono" id="mt-${id}" value="${val ?? ''}" placeholder="${ph}" style="width:100%;"></label>`;
   const side = m.sum ? m.max / 2 : null;
-  const fields = m.input === 'lift' ? f('value', 'kg', existing?.value) + f('reps', 'Reps', existing?.reps)
+  const fields = m.input === 'lift' ? f('value', 'kg', existing?.kg) + f('reps', 'Reps', existing?.reps, m.reps ? String(m.reps) : '')
     : m.input === 'sides' ? f('L', side ? `Left /${side}` : 'Left (cm)', existing?.L) + f('R', side ? `Right /${side}` : 'Right (cm)', existing?.R)
     : f('value', m.hint, existing ? m.fmt(existing.value) : null);
   const c = document.createElement('div');
   c.innerHTML = `
     <div class="goal-form">
       <div style="display:flex;gap:10px;">${fields}</div>
+      ${m.lift ? '<div class="goal-note" id="mt-est"></div>' : ''}
       <label class="goal-field"><span>Date</span>
-        <input type="date" id="mt-date" class="input-field" max="${todayStr()}" value="${existing ? existing.date : todayStr()}"></label>
+        <input type="date" id="mt-date" class="input-field" max="${todayStr()}" value="${existing?.date || date || todayStr()}"></label>
       <div class="goal-note goal-warn hidden" id="mt-warn"></div>
       <button class="btn btn-primary btn-full" id="mt-save">Save</button>
       ${existing ? '<button class="btn btn-ghost btn-full" id="mt-delete" style="color:var(--red);">Delete result</button>' : ''}
     </div>`;
-  openModal({ title: m.label, content: c });
+  openModal({ title: m.lift ? `${LIFTS[m.lift].label} set` : m.label, content: c });
   const $ = s => c.querySelector(s);
   if (!existing) setTimeout(() => c.querySelector('input')?.focus(), 50);
 
   const num = id => { const s = $(`#mt-${id}`).value.trim().replace(',', '.'); return /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; };
   const dp = v => { const p = 10 ** (m.dp || 0); return Math.round(v * p) / p; };
   const ok = (v, max = m.max) => v !== null && v >= m.min && v <= max && (m.dp || v % 1 === 0);
+  if (m.lift) {
+    const showEst = () => {
+      const kg = num('value'), reps = num('reps');
+      $('#mt-est').textContent = !(kg > 0) || !(reps > 0) || reps % 1 ? '1 rep = a tested 1RM. More reps give an estimate.'
+        : reps === 1 ? `Tested 1RM: ${fmt1(kg)} kg` : `est. 1RM: ${fmt1(estimated1RM(kg, reps))} kg`;
+    };
+    c.querySelectorAll('#mt-value, #mt-reps').forEach(i => i.addEventListener('input', showEst));
+    showEst();
+  }
   let confirmed = null;   /* week whose existing result you agreed to replace */
 
   $('#mt-date').addEventListener('change', () => { confirmed = null; $('#mt-warn').classList.add('hidden'); $('#mt-save').textContent = 'Save'; });
@@ -228,12 +323,13 @@ function openMetricModal(key, existing = null) {
     const id = await saveMetricResult(key, v, date, existing);
     closeModal();
     announceResult(key, id, m.week ? [] : await getEntriesByType('test'), `${m.label} saved.`);
-    renderProgress();
+    rerenderOpenScreen();
   });
   $('#mt-delete')?.addEventListener('click', () =>
-    confirmAction(`Delete ${m.label} ${metricResultText(key, existing)} (${metricDateLabel(existing)})?`, async () => {
-      if (m.week) clearWeekResult(key, existing.monday); else await deleteEntry(existing.id);
-      showToast('Result deleted.'); renderProgress();
+    confirmAction(`Delete ${m.lift ? `${LIFTS[m.lift].label} ${setText(existing)}` : `${m.label} ${metricResultText(key, existing)}`} (${metricDateLabel(existing)})?`, async () => {
+      if (m.lift && existing.monday) clearWeekSet(m.lift, existing.monday);
+      else if (m.week) clearWeekResult(key, existing.monday); else await deleteEntry(existing.id);
+      showToast('Result deleted.'); rerenderOpenScreen();
     }));
 }
 
@@ -265,6 +361,10 @@ function metricCard(key, entries, evals) {
   const last = results[results.length - 1] || null;
   const best = metricBest(key, results);
   const legs = m.input === 'sides' && !m.sum;
+  const sets = m.lift ? liftSets(m.lift, entries) : null;
+  const shown = key === 'bench' ? sets : results;   /* the 1RM card also charts every set's estimate */
+  const top = key === 'bench' ? bestSet(sets) : null;
+  const topRes = m.lift && bestSet(results, 'value');
   const tgt = metricTarget(key);
   const goals = evals.filter(ev => ev.goal.metric?.key === `test:${key}` && !isGoalArchived(ev));
   const u = m.unit && !m.unit.startsWith('/') ? ` (${m.unit})` : '';
@@ -287,11 +387,11 @@ function metricCard(key, entries, evals) {
       ${ev.goal.levels ? goalLevelsHtml(ev) : ''}<div class="goal-line">${ev.current?.line || ''}</div></div>`).join('');
 
   const range = _metricRange[key] || '12w';
-  const list = results.slice().reverse().map(r => `
+  const list = shown.slice().reverse().map(r => `
     <button class="entry-row entry-btn" style="width:100%;" data-metric-edit="${key}" data-result="${r.id}">
       <span>${metricDateLabel(r)}</span>
-      <span class="entry-main">${r.pb ? `<span class="pb-badge">🏆 PB${r.pbNote ? ` ${r.pbNote}` : ''}</span>` : ''}</span>
-      <b class="mono">${metricResultText(key, r)}</b>
+      <span class="entry-main">${r.pbs ? (r.pbs.length ? `<span class="pb-badge">🏆 ${PB_SHORT(r)}</span>` : '') : r.pb ? `<span class="pb-badge">🏆 PB${r.pbNote ? ` ${r.pbNote}` : ''}</span>` : ''}</span>
+      <b class="mono">${r.pbs ? `${setText(r)}<span class="set-est">${estText(r)}</span>` : metricResultText(key, r)}</b>
     </button>`).join('');
 
   const div = document.createElement('div');
@@ -303,29 +403,35 @@ function metricCard(key, entries, evals) {
       <button class="btn btn-secondary btn-sm" data-metric-add="${key}">+ Log</button>
     </div>
     <div class="big-stats">
-      ${bigStat(lastTxt, `Latest${u}`, last ? metricDateLabel(last) : 'Nothing logged')}
-      ${bigStat(bestTxt, `Best${u}`, last && last.pb ? '🏆 Latest is a PB' : '')}
+      ${key === 'bench'
+        ? bigStat(bestTxt, `Tested best${u}`, topRes ? metricDateLabel(topRes) : 'No single logged')
+          + bigStat(top ? fmt1(top.est) : '--', 'Best est. (kg)', top ? `${setText(top)}, ${metricDateLabel(top)}` : 'Trend only')
+        : bigStat(lastTxt, `Latest${u}`, last ? metricDateLabel(last) : 'Nothing logged')
+          + bigStat(bestTxt, `Best${u}`, topRes ? metricDateLabel(topRes) : last && last.pb ? '🏆 Latest is a PB' : '')}
       ${bigStat(tgt.value === null ? '--' : m.fmt(tgt.value), `Goal${u}`,
         tgt.value === null ? 'not set' : tgt.goal ? `by ${fmtDate(tgt.goal.end)}` : beatsGoal ? '✓ Hit' : 'from Settings')}
     </div>
-    ${last && m.input !== 'num' && m.input !== 'time' ? `<div class="metric-ly">Latest: <b class="mono">${metricResultText(key, last)}</b></div>` : ''}
+    ${last && !m.reps && m.input !== 'num' && m.input !== 'time' ? `<div class="metric-ly">Latest: <b class="mono">${metricResultText(key, last)}</b></div>` : ''}
     ${lyHtml}
     ${goalHtml}
     ${tgt.goal ? '' : `<button class="btn btn-ghost btn-sm" data-metric-goal="${key}" style="padding-left:0;margin-top:6px;">+ Set a season goal</button>`}
-    ${results.length ? `
+    ${shown.length ? `
       <div class="metric-chart">
         <div class="pill-group range-pills">${Object.entries(RANGES).map(([k, l]) =>
           `<button class="pill${k === range ? ' selected' : ''}" data-metric-range="${k}" data-key="${key}">${l}</button>`).join('')}</div>
         <div data-chart></div>
       </div>
-      <details class="metric-list" data-key="${key}"${_metricOpen[key] ? ' open' : ''}><summary>All results (${results.length})</summary>${list}</details>` : ''}`;
+      <details class="metric-list" data-key="${key}"${_metricOpen[key] ? ' open' : ''}><summary>${key === 'bench' ? 'All bench sets' : m.lift ? 'All sets' : 'All results'} (${shown.length})</summary>${list}</details>` : ''}`;
 
-  if (results.length) {
-    const from = rangeStart(range, results[0].date);
-    const pts = results.filter(r => r.date >= from);
+  if (shown.length) {
+    const from = rangeStart(range, shown[0].date);
+    const pts = shown.filter(r => r.date >= from && r.est !== null);
     const holder = div.querySelector('[data-chart]');
-    const tip = r => `<b>${metricDateLabel(r)}</b><br>${metricResultText(key, r)}${r.pb ? '<br>🏆 PB' : ''}`;
-    const series = legs
+    const tip = r => `<b>${metricDateLabel(r)}</b><br>${r.pbs ? `${setText(r)}<br>${r.tested ? 'Tested 1RM' : `${estText(r)} kg`}` : metricResultText(key, r)}${r.pbs?.length ? `<br>🏆 ${PB_SHORT(r)}` : r.pb ? '<br>🏆 PB' : ''}`;
+    const series = key === 'bench'
+      ? [{ label: 'Estimated 1RM (every set)', color: CHART_BLUE, points: pts.map(r => ({ x: r.date, y: r.est, tip: tip(r) })) },
+         { label: 'Tested 1RM', color: CHART_TEAL, dots: true, points: pts.filter(r => r.tested).map(r => ({ x: r.date, y: r.kg })) }]
+      : legs
       ? [{ label: 'Left', color: CHART_BLUE, points: pts.map(r => ({ x: r.date, y: r.L, tip: tip(r) })) },
          { label: 'Right', color: CHART_TEAL, points: pts.map(r => ({ x: r.date, y: r.R, tip: tip(r) })) }]
       : [{ label: m.label, color: CHART_BLUE, points: pts.map(r => ({ x: r.date, y: r.value, tip: tip(r) })) }];
@@ -341,7 +447,8 @@ function attachMetricsHandlers(body, entries) {
   const on = (sel, fn) => body.querySelectorAll(sel).forEach(el => el.addEventListener('click', () => fn(el)));
   on('[data-metric-add]', el => openMetricModal(el.dataset.metricAdd));
   on('[data-metric-edit]', el => {
-    const r = metricResults(el.dataset.metricEdit, entries).find(x => x.id === el.dataset.result);
+    const key = el.dataset.metricEdit, lift = METRICS[key].lift;
+    const r = (lift ? liftSets(lift, entries) : metricResults(key, entries)).find(x => x.id === el.dataset.result);
     if (r) openMetricModal(el.dataset.metricEdit, r);
   });
   on('[data-metric-range]', el => { _metricRange[el.dataset.key] = el.dataset.metricRange; renderProgress(); });
@@ -351,13 +458,17 @@ function attachMetricsHandlers(body, entries) {
 
 /* PBs set in a month, for the monthly review */
 function buildMonthPbs(monthKey, all) {
-  const rows = Object.keys(METRICS).flatMap(key => metricResults(key, all)
-    .filter(r => r.pb && r.date.slice(0, 7) === monthKey).map(r => ({ key, r })))
-    .sort((a, b) => a.r.date < b.r.date ? -1 : 1);
+  const inMonth = r => r.date.slice(0, 7) === monthKey;
+  const rows = [
+    ...Object.keys(METRICS).filter(k => !METRICS[k].lift).flatMap(key => metricResults(key, all)
+      .filter(r => r.pb && inMonth(r)).map(r => ({ r, name: METRICS[key].label, text: metricResultText(key, r) }))),
+    ...Object.keys(LIFTS).flatMap(lift => liftSets(lift, all)
+      .filter(s => s.pbs.length && inMonth(s)).map(s => ({ r: s, name: `${LIFTS[lift].label} (${PB_SHORT(s)})`, text: setText(s) }))),
+  ]    .sort((a, b) => a.r.date < b.r.date ? -1 : 1);
   if (!rows.length) return null;
   const div = document.createElement('div');
   div.className = 'card';
-  div.innerHTML = `<div class="card-title">PBs this month</div>${rows.map(({ key, r }) => `
-    <div class="entry-row"><span>${metricDateLabel(r)}</span><span class="entry-main">🏆 ${METRICS[key].label}</span><b class="mono">${metricResultText(key, r)}</b></div>`).join('')}`;
+  div.innerHTML = `<div class="card-title">PBs this month</div>${rows.map(({ r, name, text }) => `
+    <div class="entry-row"><span>${metricDateLabel(r)}</span><span class="entry-main">🏆 ${name}</span><b class="mono">${text}</b></div>`).join('')}`;
   return div;
 }

@@ -149,8 +149,9 @@ async function renderHome() {
     /* This month */
     const monthKey = today.slice(0, 7);
     const bronco = monthBest('broncoSec', monthKey, Math.min);
-    const bench  = monthBest('benchKg', monthKey);
-    const squat  = monthBest('squatKg', monthKey);
+    const tests  = await getEntriesByType('test');
+    const bench  = testedBest('bench', tests);   /* all time, tested singles only: never an estimate */
+    const squat  = bestSet(liftSets('squat', tests).filter(s => s.date.slice(0, 7) === monthKey))?.est;
     const monthE = await getEntriesByDateRange(`${monthKey}-01`, today);
     const moneyMonth = moneySum('fund', monthE, `${monthKey}-01`, today) + moneySum('income', monthE, `${monthKey}-01`, today);
     const mondaysInMonth = (() => { let n = 0; const d = strToDate(`${monthKey}-01`); while (d.getMonth() === strToDate(`${monthKey}-01`).getMonth()) { if (d.getDay() === 1) n++; d.setDate(d.getDate() + 1); } return n; })();
@@ -212,8 +213,8 @@ async function renderHome() {
 
       <div class="card home-card month-strip" data-go="metrics" role="button" tabindex="0">
         <div><span>Bronco</span><b class="mono">${bronco ? fmtMmss(bronco) : '--'}</b><i>${target.bronco.goal ? 'goal' : 'beat'} ${fmtMmss(target.bronco.value)}</i></div>
-        <div><span>Bench</span><b class="mono">${bench ? fmt1(bench) : '--'}</b><i>/ ${fmt1(target.bench)} kg</i></div>
-        <div><span>Squat</span><b class="mono">${squat ? fmt1(squat) : '--'}</b><i>${target.squat ? `/ ${fmt1(target.squat)} kg` : 'no goal'}</i></div>
+        <div data-strip="bench"><span>Bench 1RM</span><b class="mono">${bench ? fmt1(bench.kg) : '--'}<small>/${fmt1(target.bench)}</small></b><i>${bench ? fmtDay(bench.date) : 'no single yet'}</i></div>
+        <div><span>Squat</span><b class="mono">${squat ? fmt1(squat) : '--'}</b><i>${target.squat ? `est. / ${fmt1(target.squat)} kg` : squat ? 'est. 1RM' : 'no goal'}</i></div>
         <div data-go="money" role="button" tabindex="0"><span>Money</span><b class="mono">${fmtInt(moneyMonth) === '0' ? '€0' : eur(Math.round(moneyMonth))}</b><i>/ €${fmtInt((t.fundWeekly + (t.sideIncomeWeekly || 0)) * mondaysInMonth)}</i></div>
       </div>
 

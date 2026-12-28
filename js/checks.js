@@ -1,7 +1,7 @@
 /* ============================================================
    WEEKLY CHECKS  --  card on the Week screen
-   Fasted waist, bench top set (e1RM) and Bronco time, saved
-   per week in the week record (see setWeekRec in data.js).
+   Fasted waist, Bronco and shooting are saved per week in the
+   week record (see setWeekRec in data.js). Lifts are sets, see metrics.js.
    Not part of the Week Score.
    ============================================================ */
 
@@ -32,8 +32,8 @@ function buildWeeklyChecksCard(mondayStr) {
   div.innerHTML = `
     <div class="card-title">Weekly checks</div>
     ${waistRowHtml(mondayStr)}
-    ${benchRowHtml(mondayStr)}
-    ${squatRowHtml(mondayStr)}
+    ${liftRowHtml('bench')}
+    ${liftRowHtml('squat')}
     ${broncoRowHtml(mondayStr)}
     ${shootingRowHtml(mondayStr)}
     ${moneyRowHtml(mondayStr)}`;
@@ -73,60 +73,42 @@ function waistRowHtml(mondayStr) {
     </div>`;
 }
 
-function benchRowHtml(mondayStr) {
-  const rec   = getWeekRec(mondayStr);
-  const weeks = loadWeeks();
-  const has   = typeof rec.benchKg === 'number' && typeof rec.benchReps === 'number';
+/* Bench and squat: this week's sets, filled in by fillWeekLifts */
+function liftRowHtml(lift) { return `<div class="wc-row" data-wc-lift="${lift}"></div>`; }
 
-  let chip = '';
-  if (has) {
-    const e = estimated1RM(rec.benchKg, rec.benchReps);
-    chip = `<span class="chip chip-${benchBand(e)}">● e1RM ${e.toFixed(1)} kg</span>`;
-  }
-
-  /* Last 4 weeks with a full top set, up to this week, newest first */
-  const recent = weeksWith('benchKg')
-    .filter(m => m <= mondayStr && typeof weeks[m].benchReps === 'number')
-    .slice(-4).reverse();
-  const list = recent.length ? `
-    <div class="wc-list">
-      ${recent.map(m => {
-        const w = weeks[m], e = estimated1RM(w.benchKg, w.benchReps);
-        return `
-          <div class="wc-list-row">
-            <span class="wc-list-date">${m === mondayStr ? 'This week' : `w/c ${fmtWeekOf(m)}`}</span>
-            <span class="mono">${fmt1(w.benchKg)} x ${w.benchReps}</span>
-            <span class="wc-e1rm mono band-${benchBand(e)}"><i class="wc-dot dot-${benchBand(e)}"></i>${e.toFixed(1)}</span>
-          </div>`;
-      }).join('')}
-    </div>` : '';
-
-  const c = { ...CONFIG.weeklyChecks.bench, goal: metricTarget('bench').value };
-  const kgs = weeksWith('benchKg').filter(m => m <= mondayStr).map(m => weeks[m].benchKg);
-  const bestKg = kgs.length ? Math.max(...kgs) : null;
-  return `
-    <div class="wc-row">
+async function fillWeekLifts(card, mondayStr) {
+  const entries = await getEntriesByType('test');
+  const sunday = weekSundayStr(mondayStr), today = todayStr();
+  card.querySelectorAll('[data-wc-lift]').forEach(box => {
+    const lift = box.dataset.wcLift, bench = lift === 'bench', c = CONFIG.weeklyChecks.bench;
+    const sets = liftSets(lift, entries).filter(s => s.date <= sunday && s.est !== null);
+    const goal = metricTarget(lift).value;
+    const best = bench ? bestSet(sets.filter(s => s.tested), 'kg')?.kg ?? null : bestSet(sets)?.est ?? null;
+    /* This week's sets, then the best set of each of the last 3 weeks with one */
+    const now = sets.filter(s => s.date >= mondayStr).reverse();
+    const weeks = [...new Set(sets.filter(s => s.date < mondayStr).map(s => weekStartStr(s.date)))].slice(-3).reverse();
+    const before = weeks.map(m => bestSet(sets.filter(s => weekStartStr(s.date) === m)));
+    const row = (s, label) => {
+      const band = bench ? benchBand(s.est) : null;
+      return `<div class="wc-list-row"><span class="wc-list-date">${label}</span><span class="mono">${setText(s)}</span>
+        <span class="wc-e1rm wc-est mono${band ? ` band-${band}` : ''}">${band ? `<i class="wc-dot dot-${band}"></i>` : ''}${estText(s)}</span></div>`;
+    };
+    box.innerHTML = `
       <div class="wc-head">
-        <div class="form-label">Bench top set
-          <div class="form-sublabel">Green ${c.green}+, amber ${c.amber}+</div></div>
-        <div class="wc-inputs">
-          <input type="number" step="0.5" min="1" max="400" inputmode="decimal"
-            class="input-field input-field-sm" id="wc-bench-kg" placeholder="kg"
-            value="${rec.benchKg ?? ''}" style="width:72px;">
-          <span class="wc-x">x</span>
-          <input type="number" step="1" min="1" max="30" inputmode="numeric"
-            class="input-field input-field-sm" id="wc-bench-reps" placeholder="reps"
-            value="${rec.benchReps ?? ''}" style="width:60px;">
-        </div>
+        <div class="form-label">${LIFTS[lift].label} sets
+          <div class="form-sublabel">${bench ? `Est. 1RM: green ${c.green}+, amber ${c.amber}+` : 'kg x reps'}</div></div>
+        <button class="btn btn-secondary btn-sm" data-wc-log="${lift}">+ Log set</button>
       </div>
-      ${chip ? `<div class="wc-chips">${chip}</div>` : ''}
+      ${now.length || before.length ? `<div class="wc-list">${now.map(s => row(s, s.weekOnly ? 'This week' : fmtDate(s.date))).join('')}${
+        before.map(s => row(s, `w/c ${fmtWeekOf(weekStartStr(s.date))}`)).join('')}</div>` : ''}
       <div class="goal-stats wc-stats">
-        <div><b class="mono">${bestKg !== null ? `${fmt1(bestKg)} kg` : '--'}</b><span>Best top set</span></div>
-        <div><b class="mono">${fmt1(c.goal)} kg</b><span>Goal</span></div>
-        <div><b class="mono">${bestKg === null ? '--' : bestKg >= c.goal ? 'Done' : `${fmt1(round1(c.goal - bestKg))} kg`}</b><span>${bestKg !== null && bestKg >= c.goal ? 'Goal hit' : 'To go'}</span></div>
-      </div>
-      ${list}
-    </div>`;
+        <div><b class="mono">${best !== null ? `${fmt1(best)} kg` : '--'}</b><span>${bench ? 'Tested 1RM' : 'Best est. 1RM'}</span></div>
+        <div><b class="mono">${goal ? `${fmt1(goal)} kg` : '--'}</b><span>${goal ? 'Goal' : 'No goal set'}</span></div>
+        <div><b class="mono">${!goal || best === null ? '--' : best >= goal ? 'Done' : `${fmt1(round1(goal - best))} kg`}</b><span>${goal && best !== null && best >= goal ? 'Goal hit' : 'To go'}</span></div>
+      </div>`;
+    box.querySelector('[data-wc-log]').addEventListener('click', () =>
+      openMetricModal(lift, null, today >= mondayStr && today <= sunday ? today : sunday < today ? sunday : today));
+  });
 }
 
 function broncoRowHtml(mondayStr) {
@@ -175,36 +157,6 @@ function broncoRowHtml(mondayStr) {
         <div><b class="mono">${seasonBeaten ? '✓' : `&lt; ${fmtMmss(c.seasonTarget)}`}</b><span>${seasonBeaten ? `Season 1 done (beat ${fmtMmss(c.seasonTarget)})` : 'Season 1 target'}</span></div>
         <div><b class="mono">${fmtMmss(c.goal)}</b><span>${toGo > 0 ? `Goal, ${toGo}s to go` : 'Goal hit'}</span></div>
       </div>
-    </div>`;
-}
-
-/* Squat top set: kg x reps, best and goal (no colour bands) */
-function squatRowHtml(mondayStr) {
-  const rec = getWeekRec(mondayStr), weeks = loadWeeks(), c = { goal: metricTarget('squat').value || 0 };
-  const kgs = weeksWith('squatKg').filter(m => m <= mondayStr).map(m => weeks[m].squatKg);
-  const best = kgs.length ? Math.max(...kgs) : null;
-  const stats = c.goal > 0 ? `
-      <div class="goal-stats wc-stats">
-        <div><b class="mono">${best !== null ? `${fmt1(best)} kg` : '--'}</b><span>Best top set</span></div>
-        <div><b class="mono">${fmt1(c.goal)} kg</b><span>Goal</span></div>
-        <div><b class="mono">${best === null ? '--' : best >= c.goal ? 'Done' : `${fmt1(round1(c.goal - best))} kg`}</b><span>${best !== null && best >= c.goal ? 'Goal hit' : 'To go'}</span></div>
-      </div>` : best !== null ? `<div class="wc-chips"><span class="wc-note">Best top set ${fmt1(best)} kg. Set a goal in Settings.</span></div>` : '';
-  return `
-    <div class="wc-row">
-      <div class="wc-head">
-        <div class="form-label">Squat top set
-          <div class="form-sublabel">kg x reps</div></div>
-        <div class="wc-inputs">
-          <input type="number" step="0.5" min="1" max="500" inputmode="decimal"
-            class="input-field input-field-sm" id="wc-squat-kg" placeholder="kg"
-            value="${rec.squatKg ?? ''}" style="width:72px;">
-          <span class="wc-x">x</span>
-          <input type="number" step="1" min="1" max="30" inputmode="numeric"
-            class="input-field input-field-sm" id="wc-squat-reps" placeholder="reps"
-            value="${rec.squatReps ?? ''}" style="width:60px;">
-        </div>
-      </div>
-      ${stats}
     </div>`;
 }
 
@@ -273,7 +225,7 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
       patch.testDates = testDatesWith(mondayStr, key, has ? kept || (inWeek ? todayStr() : null) : null);
     }
     setWeekRec(mondayStr, patch);
-    if (key && (METRICS[key].input !== 'lift' || patch[METRICS[key].week.reps])) announceResult(key, `week-${mondayStr}`, [], msg);
+    if (key) announceResult(key, `week-${mondayStr}`, [], msg);
     else showToast(msg, 'success');
     /* Redraw after focus has moved to the next field */
     setTimeout(() => {
@@ -291,25 +243,6 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
     save({ waist: v === null ? null : round1(v) }, v === null ? 'Waist cleared.' : 'Waist saved.');
   });
 
-  const saveBench = () => {
-    const kg = num('#wc-bench-kg'), reps = num('#wc-bench-reps');
-    if (kg !== null && (isNaN(kg) || kg <= 0 || kg > 400)) return showToast('Enter the bench weight in kg.', 'error');
-    if (reps !== null && (isNaN(reps) || reps < 1 || reps > 30 || reps % 1)) return showToast('Enter reps as a whole number.', 'error');
-    save({ benchKg: kg, benchReps: reps },
-      kg === null && reps === null ? 'Bench cleared.' : 'Bench saved.', 'bench');
-  };
-  card.querySelector('#wc-bench-kg').addEventListener('change', saveBench);
-  card.querySelector('#wc-bench-reps').addEventListener('change', saveBench);
-
-  const saveSquat = () => {
-    const kg = num('#wc-squat-kg'), reps = num('#wc-squat-reps');
-    if (kg !== null && (isNaN(kg) || kg <= 0 || kg > 500)) return showToast('Enter the squat weight in kg.', 'error');
-    if (reps !== null && (isNaN(reps) || reps < 1 || reps > 30 || reps % 1)) return showToast('Enter reps as a whole number.', 'error');
-    save({ squatKg: kg, squatReps: reps }, kg === null && reps === null ? 'Squat cleared.' : 'Squat saved.', 'squat');
-  };
-  card.querySelector('#wc-squat-kg').addEventListener('change', saveSquat);
-  card.querySelector('#wc-squat-reps').addEventListener('change', saveSquat);
-
   const saveShooting = () => {
     const l = num('#wc-shoot-l'), r = num('#wc-shoot-r'), side = CONFIG.weeklyChecks.shooting.max / 2;
     const bad = v => v !== null && (isNaN(v) || v < 0 || v > side || v % 1);
@@ -321,6 +254,7 @@ function attachWeeklyChecksHandlers(root, mondayStr) {
   card.querySelector('#wc-shoot-r').addEventListener('change', saveShooting);
 
   fillWeekMoney(card, mondayStr);
+  fillWeekLifts(card, mondayStr);
 
   card.querySelector('#wc-bronco').addEventListener('change', e => {
     const raw = e.target.value.trim();

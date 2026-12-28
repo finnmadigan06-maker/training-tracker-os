@@ -1717,3 +1717,8 @@ button.phase-badge:active { opacity: 0.75; }
   .yh-cells { gap: 2px; height: 14px; }
   #year-detail { max-height: 45%; }
 }
+
+/* Lifts: the estimate beside a set, e.g. "90 x 5  est. 105" */
+.set-est { display: inline-block; min-width: 68px; margin-left: 8px; font-weight: 500; font-size: 12px; color: var(--text-secondary); text-align: right; }
+.wc-est { width: 86px; }
+.month-strip b small { font-size: 11px; font-weight: 500; color: var(--text-secondary); }

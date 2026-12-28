@@ -152,7 +152,7 @@ function hrvChart({ points, from, to }) {
 }
 
 /* Test results: one line + dots per series, optional goal reference.
-   series: [{ label, color, points: [{x, y, tip}] }] */
+   series: [{ label, color, points: [{x, y, tip}], dots? }]  dots = no line between them */
 function metricChart({ series, goal, from, to, fmt, pad = 1, whole = false, aria }) {
   const pts = series.flatMap(s => s.points);
   if (!pts.length) return null;
@@ -175,11 +175,11 @@ function metricChart({ series, goal, from, to, fmt, pad = 1, whole = false, aria
   const goalLine = goal ? `<line x1="${L}" x2="${W - R}" y1="${Y(goal.y)}" y2="${Y(goal.y)}" stroke="${CHART_INK}" stroke-width="1"/>
     <text x="${L + 4}" y="${Y(goal.y) - 4}" font-size="10" fill="${CHART_INK}">${goal.label}</text>` : '';
   const marks = series.map(s => `
-    ${s.points.length > 1 ? `<polyline points="${s.points.map(p => `${X(p.x)},${Y(p.y)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+    ${s.points.length > 1 && !s.dots ? `<polyline points="${s.points.map(p => `${X(p.x)},${Y(p.y)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
     ${s.points.map(p => `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${s.color}" stroke="#fff" stroke-width="2"/>`).join('')}`).join('');
   const svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg" role="img" aria-label="${aria}">
     ${grid}${xl}${goalLine}
     <line class="chart-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="${CHART_INK}" stroke-width="1" style="opacity:0"/>${marks}</svg>`;
-  const legend = series.length > 1 ? `<div class="chart-legend">${series.map(s => `<span><i style="background:${s.color};height:2px;"></i>${s.label}</span>`).join('')}</div>` : '';
+  const legend = series.length > 1 ? `<div class="chart-legend">${series.map(s => `<span><i style="background:${s.color};${s.dots ? 'border-radius:50%;' : 'height:2px;'}"></i>${s.label}</span>`).join('')}</div>` : '';
   return chartShell(svg, W, series[0].points.map(p => ({ x: X(p.x), html: p.tip })), legend);
 }

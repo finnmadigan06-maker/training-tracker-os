@@ -291,7 +291,8 @@ function saveGoals(goals) {
      phase       : saved phase (see lockWeekPhases / override)
      phaseSource : 'manual' (override) or 'locked' (week ended)
      waist       : cm
-     benchKg, benchReps : bench top set
+     benchKg, benchReps, squatKg, squatReps : sets from before Dec 2026
+       (new sets are 'test' entries, see liftSets in metrics.js)
      broncoSec   : Bronco time in seconds
      testDates   : { bronco|bench|squat|shooting: day it was done }
    ---------------------------------------------------------- */
