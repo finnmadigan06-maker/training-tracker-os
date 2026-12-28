@@ -333,10 +333,12 @@ function saveConfig() {
 
 function resetConfig() {
   const seasons = CONFIG.seasons;   /* past goals are grouped by these: never reset */
+  const yearPage = CONFIG.migrations?.yearPage;   /* don't bring back events deleted since */
   const sources = CONFIG.money?.sources;   /* old side income points at these */
   CONFIG = deepClone(DEFAULT_CONFIG);
   if (seasons?.length) CONFIG.seasons = seasons;
   if (sources?.length) CONFIG.money.sources = sources;
+  if (yearPage) CONFIG.migrations = { ...CONFIG.migrations, yearPage };
   saveConfig();
 }
 

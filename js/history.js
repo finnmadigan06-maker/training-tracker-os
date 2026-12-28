@@ -72,6 +72,7 @@ function computeAllWeekSummaries(allEntries) {
   if (!allEntries.length) return [];
 
   const dates = allEntries.filter(e => !SIDE_TYPES.has(e.type)).map(e => e.date).filter(Boolean);
+  if (!dates.length) return [];
   const earliest = dates.reduce((a, b) => a < b ? a : b);
   const currentMonday = weekStartStr(todayStr());
 

@@ -17,6 +17,7 @@ function showScreen(name) {
     t.classList.toggle('active', active);
     t.setAttribute('aria-selected', active);
   });
+  document.getElementById('app').classList.toggle('wide', name === 'year');   /* uses the full width on a computer */
   document.querySelectorAll('[data-open-settings]').forEach(b =>
     b.classList.toggle('active', name === 'settings'));
   /* Run screen-specific render if registered */
@@ -26,7 +27,7 @@ function showScreen(name) {
 }
 
 tabs.forEach(tab => {
-  tab.addEventListener('click', () => showScreen(tab.dataset.screen));
+  tab.addEventListener('click', () => tab.dataset.screen === 'year' ? openYear() : showScreen(tab.dataset.screen));
 });
 
 /* Body and Training pages: back to Home */
@@ -222,6 +223,7 @@ function ensureWallBallGoal() {
 if (!fitbitReturnWithoutSession()) openDB()
   .then(() => cloudStart())
   .then(() => ensureWallBallGoal())
+  .then(() => ensureYearSeed())
   .then(() => migrateWeeklySteps())
   .then(async n => {
     if (n) console.log(`Migrated ${n} weekly steps entr${n > 1 ? 'ies' : 'y'} to daily.`);

@@ -599,9 +599,25 @@ function openSeasonEditor(season) {
         value="${escapeHtml(season?.name || '')}" placeholder="e.g. Season 2: League"></label>
       <label class="goal-field"><span>Starts</span><input type="date" id="s-start" class="input-field" value="${start}"></label>
       <label class="goal-field"><span>Ends</span><input type="date" id="s-end" class="input-field" value="${season?.end || ''}"></label>
+      <div class="goal-field"><span>Colour on the Year page</span><div class="season-swatches">${SEASON_COLORS.map((x, i) =>
+        `<button type="button" data-color="${x}" aria-label="Colour ${i + 1}" style="background:${x};"></button>`).join('')}</div></div>
       <button class="btn btn-primary btn-full" id="s-save">Save</button>
+      ${season ? '<button class="btn btn-ghost btn-full" id="s-delete" style="color:var(--red);">Delete season</button>' : ''}
     </div>`;
   openModal({ title: season ? 'Edit season' : 'New season', content: c });
+  let color = season ? seasonColor(season) : SEASON_COLORS[(CONFIG.seasons || []).length % SEASON_COLORS.length];
+  const paint = () => c.querySelectorAll('[data-color]').forEach(b => b.classList.toggle('selected', b.dataset.color === color));
+  c.querySelectorAll('[data-color]').forEach(b => b.addEventListener('click', () => { color = b.dataset.color; paint(); }));
+  paint();
+  const done = msg => { closeModal(); showToast(msg); document.getElementById('seasons-card')?.isConnected
+    && !document.getElementById('screen-settings').classList.contains('hidden') ? refreshSeasonsCard() : renderProgress(); };
+  c.querySelector('#s-delete')?.addEventListener('click', () => {
+    if (loadGoals().some(g => g.scope === 'season' && g.seasonId === season.id)) return showToast('This season has goals. Change its name or dates instead.', 'error');
+    confirmAction(`Delete ${escapeHtml(season.name)}? Nothing you logged is affected.`, () => {
+      CONFIG.seasons = CONFIG.seasons.filter(s => s.id !== season.id);
+      saveConfig(); done('Season deleted.');
+    });
+  });
   c.querySelector('#s-save').addEventListener('click', () => {
     const [name, from, to] = ['name', 'start', 'end'].map(k => c.querySelector(`#s-${k}`).value.trim());
     if (!name) return showToast('Give the season a name.', 'error');
@@ -609,7 +625,7 @@ function openSeasonEditor(season) {
     const others = (CONFIG.seasons || []).filter(s => s.id !== season?.id);
     const clash = others.find(s => from <= s.end && to >= s.start);
     if (clash) return showToast(`Those dates overlap ${clash.name}.`, 'error');
-    const next = { id: season?.id || `s-${Date.now().toString(36)}`, name, start: from, end: to };
+    const next = { ...season, id: season?.id || `s-${Date.now().toString(36)}`, name, start: from, end: to, color };
     if (season) {
       const goals = loadGoals();
       goals.filter(g => g.scope === 'season' && g.seasonId === season.id).forEach(g => {
@@ -620,7 +636,7 @@ function openSeasonEditor(season) {
     }
     CONFIG.seasons = [...others, next].sort((a, b) => a.start < b.start ? -1 : 1);
     saveConfig();
-    closeModal(); showToast('Season saved.'); renderProgress();
+    done('Season saved.');
   });
 }
 

@@ -416,13 +416,13 @@ function goalLevelsHtml(ev) {
 }
 
 /* ----------------------------------------------------------
-   Seasons (CONFIG.seasons: [{ id, name, start, end }])
+   Seasons (CONFIG.seasons: [{ id, name, start, end, color, noGoals? }])
    ---------------------------------------------------------- */
 function seasonById(id) { return (CONFIG.seasons || []).find(s => s.id === id) || null; }
 
 /* The season running today, else the next one, else null */
 function currentSeason(today = todayStr()) {
-  return (CONFIG.seasons || []).filter(s => s.end >= today).sort((a, b) => a.start < b.start ? -1 : 1)[0] || null;
+  return (CONFIG.seasons || []).filter(s => s.end >= today && !s.noGoals).sort((a, b) => a.start < b.start ? -1 : 1)[0] || null;
 }
 
 /* ----------------------------------------------------------

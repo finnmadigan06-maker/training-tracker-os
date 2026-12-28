@@ -19,6 +19,7 @@ function renderSettings() {
   frag.appendChild(buildMfpCard());
   frag.appendChild(buildDataCard());
   frag.appendChild(buildPhaseCard());
+  frag.appendChild(buildSeasonsCard());
   frag.appendChild(buildDefaultWeekCard());
   frag.appendChild(buildTargetsCard());
   frag.appendChild(buildSourcesCard());
@@ -125,6 +126,21 @@ function buildTargetsCard() {
     ${sRow('Shooting target', 'score (0 = not set)', 'weeklyChecks.shooting.target', c.shooting.target, 0, 100, true)}
     <div class="form-sublabel" style="margin-top:8px;">Bench, Bronco and Monster targets are in their own sections. A season goal on Progress → Goals replaces the matching target here.</div>`);
 }
+
+/* Seasons: the tints on the Year page, and what season goals belong to */
+function buildSeasonsCard() {
+  const div = card('Seasons', `${(CONFIG.seasons || []).map(s => `
+    <div class="settings-row"><div style="display:flex;align-items:center;gap:10px;min-width:0;">
+      <span class="season-dot" style="background:${seasonColor(s)};"></span>
+      <div style="min-width:0;"><div class="settings-row-label">${escapeHtml(s.name)}</div>
+        <div class="settings-row-sub">${fmtDay(s.start)} to ${fmtDay(s.end)} ${s.end.slice(0, 4)}</div></div></div>
+      <button class="btn btn-secondary btn-sm" data-season-edit="${escapeHtml(s.id)}">Edit</button></div>`).join('')}
+    <button class="btn btn-secondary btn-full mt-12" data-season-edit="">+ Add season</button>`);
+  div.id = 'seasons-card';
+  div.querySelectorAll('[data-season-edit]').forEach(b => b.addEventListener('click', () => openSeasonEditor(seasonById(b.dataset.seasonEdit))));
+  return div;
+}
+function refreshSeasonsCard() { document.getElementById('seasons-card')?.replaceWith(buildSeasonsCard()); }
 
 /* Phase schedule: each phase runs from its start until the next one starts */
 function buildPhaseCard() {

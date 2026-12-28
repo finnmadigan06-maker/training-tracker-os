@@ -217,7 +217,7 @@ async function renderHome() {
         <div data-go="money" role="button" tabindex="0"><span>Money</span><b class="mono">${fmtInt(moneyMonth) === '0' ? '€0' : eur(Math.round(moneyMonth))}</b><i>/ €${fmtInt((t.fundWeekly + (t.sideIncomeWeekly || 0)) * mondaysInMonth)}</i></div>
       </div>
 
-      ${cd ? `<div class="countdown"><span>${escapeHtml(cd.label)} · ${fmtDate(cd.date)}</span><b class="mono">${daysDiff(today, cd.date)}</b><span>days</span></div>` : ''}
+      ${cd ? `<div class="countdown" data-countdown role="button" tabindex="0"><span>${escapeHtml(cd.label)} · ${fmtDate(cd.date)}</span><b class="mono">${daysDiff(today, cd.date)}</b><span>days</span></div>` : ''}
 
       <div class="quick-row">
         <button class="quick" data-quick="weight"><span>⚖️</span>Weight</button>
@@ -271,6 +271,7 @@ function attachHomeHandlers(body) {
   }));
 
   body.querySelector('[data-open-review]')?.addEventListener('click', e => openSundayReview(e.currentTarget.dataset.openReview));
+  body.querySelector('[data-countdown]')?.addEventListener('click', () => openYear());
   body.querySelector('[data-recovery]')?.addEventListener('click', () => openRecoverySheet(_homeRecLight));
   body.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {
     _selectedDate = today;   /* quick log is always for today */
