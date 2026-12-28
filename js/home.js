@@ -1,9 +1,10 @@
 /* ============================================================
    HOME  --  one phone screen, no scrolling (Life OS brief section 5)
      1. Never-miss-twice flag (only when yesterday slipped)
-     2. Today: planned session, steps / calories / protein, sauna / ice tick
+     2. Today: planned session, steps / calories / protein against that
+        day's plan, Monsters today, daily habit
      3. This week: 5 KPI bars
-     4. This month: Bronco, bench, squat, money
+     4. Strip: Bronco, bench 1RM, squat, emergency fund
      5. Countdown to the next goal
      6. Quick-log row
    ============================================================ */
@@ -19,7 +20,7 @@ async function slipReasons(date) {
   const pd  = planDay(getPlan(weekStartStr(date)), date, es, todayStr());
   const out = [];
   const n = es.find(e => e.type === 'nutrition');
-  const target = calorieTarget(pd.dayType);
+  const target = dayTargets(getPlan(weekStartStr(date)), date, pd.dayType).calories;
   if (n && n.calories > target + 300) out.push(`${n.calories - target} kcal over`);
   const missed = pd.items.filter(i => i.status === 'missed');
   if (missed.length) out.push(`missed ${missed.map(i => i.label).join(', ')}`);
@@ -116,7 +117,8 @@ async function renderHome() {
     /* Today */
     const steps = todayE.find(e => e.type === 'steps' && typeof e.steps === 'number')?.steps ?? null;
     const nut   = todayE.find(e => e.type === 'nutrition');
-    const rec   = todayE.find(e => e.type === 'recovery');
+    const dayT  = dayTargets(plan, today, pd.dayType);
+    const cans  = cansOn(today), lateCan = cans.some(c => c.time > MONSTER_LATE);
     const night = todayE.find(e => e.type === 'sleep');
     const recLight = _homeRecLight = await loadRecoveryLight(today);
     const reviewWeek = reviewPromptWeek();
@@ -140,7 +142,7 @@ async function renderHome() {
     const wakes = weekdays.filter(d => { const s = week.find(e => e.type === 'sleep' && e.date === d); return s?.wakeTime && wakeOk(s.wakeTime); }).length;
     const wakeMissed = weekdays.filter(d => d <= today).length - wakes;
     const rec7 = getWeekRec(monday);
-    const fund = moneySum('fund', all, monday, weekSundayStr(monday));
+    const side = moneySum('income', all, monday, weekSundayStr(monday)), sideT = t.sideIncomeWeekly;
     const wNow = avgKg(week), wPrev = avgKg(all.filter(e => e.date < monday));
     const dW = wNow !== null && wPrev !== null ? Math.round((wNow - wPrev) * 100) / 100 : null;
     const wTone = dW === null ? 'none' : (dW <= -0.25 && dW >= -0.5) ? 'good' : dW < -0.5 ? 'warn' : dW <= 0 ? 'warn' : 'bad';
@@ -152,9 +154,7 @@ async function renderHome() {
     const tests  = await getEntriesByType('test');
     const bench  = testedBest('bench', tests);   /* all time, tested singles only: never an estimate */
     const squat  = bestSet(liftSets('squat', tests).filter(s => s.date.slice(0, 7) === monthKey))?.est;
-    const monthE = await getEntriesByDateRange(`${monthKey}-01`, today);
-    const moneyMonth = moneySum('fund', monthE, `${monthKey}-01`, today) + moneySum('income', monthE, `${monthKey}-01`, today);
-    const mondaysInMonth = (() => { let n = 0; const d = strToDate(`${monthKey}-01`); while (d.getMonth() === strToDate(`${monthKey}-01`).getMonth()) { if (d.getDay() === 1) n++; d.setDate(d.getDate() + 1); } return n; })();
+    const fund   = moneySum('fund', await getEntriesByType('fund'));   /* running total */
     const target = { bronco: metricTarget('bronco'), bench: metricTarget('bench').value, squat: metricTarget('squat').value };
     const habit = activeHabit(today);
     const habitOn = habit && habit.start <= today ? evalHabit(habit, today) : null;
@@ -186,13 +186,12 @@ async function renderHome() {
         ${sleepLine}
         ${recoveryPillHtml(recLight)}
         <div class="mini-row">
-          ${miniBar('Steps', steps, t.steps, '')}
-          ${miniBar('Calories', nut ? nut.calories : null, calorieTarget(pd.dayType), '', false)}
-          ${miniBar('Protein', nut ? nut.protein : null, t.protein, 'g')}
+          ${miniBar('Steps', steps, dayT.steps, '')}
+          ${miniBar('Calories', nut ? nut.calories : null, dayT.calories, '', false)}
+          ${miniBar('Protein', nut ? nut.protein : null, dayT.protein, 'g')}
         </div>
         <div class="tick-row">
-          <button class="tick${rec?.saunaMin > 0 ? ' on' : ''}" data-tick="sauna">${rec?.saunaMin > 0 ? '✓' : '+'} Sauna</button>
-          <button class="tick${rec?.coldSessions > 0 ? ' on' : ''}" data-tick="cold">${rec?.coldSessions > 0 ? '✓' : '+'} Ice bath</button>
+          <button class="tick tick-cans${lateCan ? ' late' : ''}" data-cans>🥤 <b class="mono">${cans.length}</b> Monster${cans.length === 1 ? '' : 's'} today${lateCan ? '<span class="cans-late">⚠ after 2pm</span>' : ''}</button>
           ${habitOn ? `<button class="tick tick-habit${habitOn.current.days.has(today) ? ' on' : ''}" data-tick="habit"><span>${habitOn.current.days.has(today) ? '✓' : '+'} ${escapeHtml(habit.name)}</span>${habitOn.streak ? `<b class="mono">${habitOn.streak}</b>` : ''}</button>` : ''}
         </div>
       </div>
@@ -203,7 +202,7 @@ async function renderHome() {
           ${kpiRow({ go: 'training', label: 'Sessions', value: plan ? `${prog.done} / ${prog.planned}` : 'no plan',
             frac: prog.planned ? prog.done / prog.planned : 0, tone: prog.missed.length ? 'bad' : prog.done ? 'good' : 'none' })}
           ${kpiRow({ label: `${t.wake} wakes`, value: `${wakes} / 5`, frac: wakes / 5, tone: wakeMissed > 0 ? 'warn' : wakes ? 'good' : 'none' })}
-          ${kpiRow({ go: 'money', label: 'Emergency fund', value: `${eur(fund)} / €${fmtInt(t.fundWeekly)}`, frac: fund / t.fundWeekly, tone: fund >= t.fundWeekly ? 'good' : fund > 0 ? 'warn' : 'none' })}
+          ${kpiRow({ go: 'money', label: 'Side income', value: `${eur(side)}${sideT > 0 ? ` / €${fmtInt(sideT)}` : ''}`, frac: sideT > 0 ? side / sideT : 0, tone: side > 0 ? (side >= sideT ? 'good' : 'warn') : 'none' })}
           ${kpiRow({ go: 'body', label: 'Weight', value: wNow === null ? '--' : `${wNow.toFixed(1)}${dW !== null ? ` (${dW > 0 ? '+' : ''}${dW.toFixed(2)})` : ''}`,
             frac: dW === null ? 0 : wTone === 'good' ? 1 : 0.5, tone: wTone })}
           ${kpiRow({ label: 'Fatigued shooting', value: typeof rec7.shooting === 'number' ? `${rec7.shooting} / ${sh.max}` : `-- / ${sh.max}`,
@@ -215,7 +214,7 @@ async function renderHome() {
         <div><span>Bronco</span><b class="mono">${bronco ? fmtMmss(bronco) : '--'}</b><i>${target.bronco.goal ? 'goal' : 'beat'} ${fmtMmss(target.bronco.value)}</i></div>
         <div data-strip="bench"><span>Bench 1RM</span><b class="mono">${bench ? fmt1(bench.kg) : '--'}<small>/${fmt1(target.bench)}</small></b><i>${bench ? fmtDay(bench.date) : 'no single yet'}</i></div>
         <div><span>Squat</span><b class="mono">${squat ? fmt1(squat) : '--'}</b><i>${target.squat ? `est. / ${fmt1(target.squat)} kg` : squat ? 'est. 1RM' : 'no goal'}</i></div>
-        <div data-go="money" role="button" tabindex="0"><span>Money</span><b class="mono">${fmtInt(moneyMonth) === '0' ? '€0' : eur(Math.round(moneyMonth))}</b><i>/ €${fmtInt((t.fundWeekly + (t.sideIncomeWeekly || 0)) * mondaysInMonth)}</i></div>
+        <div data-go="money" role="button" tabindex="0"><span>Emerg. fund</span><b class="mono">${eur(Math.round(fund))}</b><i>/ €${fmtInt(t.fundGoal)}</i></div>
       </div>
 
       ${cd ? `<div class="countdown" data-countdown role="button" tabindex="0"><span>${escapeHtml(cd.label)} · ${fmtDate(cd.date)}</span><b class="mono">${daysDiff(today, cd.date)}</b><span>days</span></div>` : ''}
@@ -255,22 +254,8 @@ function attachHomeHandlers(body) {
     showScreen(el.dataset.go);
   }));
 
-  body.querySelectorAll('[data-tick]').forEach(b => b.addEventListener('click', async () => {
-    if (b.dataset.tick === 'habit') { toggleHabitDay(activeHabit(today).id, today); return renderHome(); }
-    const existing = (await getEntriesByDateAndType(today, 'recovery'))[0]
-      || { id: `recovery-${today}`, date: today, type: 'recovery', saunaMin: 0, coldSessions: 0, stretchMin: 0 };
-    if (b.dataset.tick === 'sauna') {
-      if (existing.saunaMin > 0) return showToast('Sauna already logged. Change minutes on the Log tab.');
-      existing.saunaMin = CONFIG.recovery.saunaTickMin;
-    } else {
-      if (existing.coldSessions > 0) return showToast('Ice bath already logged. Add more on the Log tab.');
-      existing.coldSessions = 1;
-    }
-    await putEntry(existing);
-    showToast(b.dataset.tick === 'sauna' ? `Sauna logged (${CONFIG.recovery.saunaTickMin} min).` : 'Ice bath logged.');
-    renderHome();
-  }));
-
+  body.querySelector('[data-tick=habit]')?.addEventListener('click', () => { toggleHabitDay(activeHabit(today).id, today); renderHome(); });
+  body.querySelector('[data-cans]').addEventListener('click', () => { _progView = 'monsters'; showScreen('progress'); });
   body.querySelector('[data-open-review]')?.addEventListener('click', e => openSundayReview(e.currentTarget.dataset.openReview));
   body.querySelector('[data-countdown]')?.addEventListener('click', () => openYear());
   body.querySelector('[data-recovery]')?.addEventListener('click', () => openRecoverySheet(_homeRecLight));
@@ -308,7 +293,7 @@ function quickMonster() {
   const time = nowHHMM();
   addCan(todayStr(), time);
   const p = monsterPace();
-  showToast(`Can logged at ${fmtTime(time)} (${time >= MONSTER_LATE ? 'after' : 'before'} 2pm). ${p.cans} / ${p.target} this week.`);
+  showToast(`Can logged at ${fmtTime(time)} (${time > MONSTER_LATE ? 'after' : 'before'} 2pm). ${p.cans} / ${p.target} this week.`);
   renderHome();
 }
 

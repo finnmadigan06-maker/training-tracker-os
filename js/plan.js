@@ -14,8 +14,11 @@
      a hard session logged that day, or your override.
 
    Stored in the week record (synced): weeks[monday].plan =
-     { days: { 'YYYY-MM-DD': { s: [type...], rest?: {kind, note}, type?: 'hard'|'light' } },
+     { days: { 'YYYY-MM-DD': { s: [type...], rest?: {kind, note}, type?: 'hard'|'light',
+                               t?: { calories?, protein?, steps? } } },
        confirmed: ISO time | 'auto' }
+   t holds only the targets you changed for that day. The rest follow
+   Settings, so moving a session still moves its hard-day calories.
    ============================================================ */
 
 const DOW_KEYS  = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -82,6 +85,32 @@ function ensurePlan(monday) {
 }
 
 function planDayRec(plan, date) { return plan?.days?.[date] || { s: [] }; }
+
+/* ----------------------------------------------------------
+   Targets for one day: what you planned, else the Settings default
+   ---------------------------------------------------------- */
+const DAY_TARGETS = [
+  { key: 'calories', head: 'kcal',    label: 'Calories', min: 1000, max: 6000 },
+  { key: 'protein',  head: 'Protein', label: 'Protein (g)', min: 20, max: 400 },
+  { key: 'steps',    head: 'Steps',   label: 'Steps', min: 1000, max: 50000 },
+];
+
+const defaultTargets = dayType => ({ calories: calorieTarget(dayType), protein: CONFIG.targets.protein, steps: CONFIG.targets.steps });
+function dayTargets(plan, date, dayType) { return { ...defaultTargets(dayType), ...planDayRec(plan, date).t }; }
+
+/* Saves one typed target into rec.t. Empty or equal to the default = follow Settings.
+   Returns false when the number makes no sense */
+function setDayTarget(rec, key, raw, dayType) {
+  const f = DAY_TARGETS.find(x => x.key === key), t = { ...rec.t };
+  if (String(raw).trim() === '') delete t[key];
+  else {
+    const v = parseSteps(raw);
+    if (v === null || v < f.min || v > f.max) { showToast(`${f.label}: enter ${fmtInt(f.min)} to ${fmtInt(f.max)}.`, 'error'); return false; }
+    if (v === defaultTargets(dayType)[key]) delete t[key]; else t[key] = v;
+  }
+  if (Object.keys(t).length) rec.t = t; else delete rec.t;
+  return true;
+}
 
 /* ----------------------------------------------------------
    Status of one day: each planned session done / missed / todo / excused
@@ -188,6 +217,7 @@ async function buildPlanCard() {
       <div class="plan-kpi"><b class="mono">${prog.done} / ${prog.planned}</b> done</div>
     </div>
     <div class="plan-rows">${rows}</div>
+    <button class="btn btn-secondary btn-full mt-12" id="plan-this">Edit this week and daily targets</button>
     ${empty ? '<button class="btn btn-secondary btn-full mt-12" id="plan-fill">Use default week from today</button>' : ''}
     ${noTemplate ? '<p class="text-secondary" style="font-size:12px;margin-top:8px;">Set your default week in Settings so each week starts filled in.</p>' : ''}
     ${nextBtn}`;
@@ -197,6 +227,7 @@ async function buildPlanCard() {
 function attachPlanCardHandlers(root, rerender) {
   root.querySelectorAll('[data-plan-date]').forEach(b =>
     b.addEventListener('click', () => openPlanDaySheet(b.dataset.planDate, rerender)));
+  root.querySelector('#plan-this')?.addEventListener('click', () => openWeekPlanner(weekStartStr(todayStr()), rerender));
   root.querySelector('#plan-next')?.addEventListener('click', () => openWeekPlanner(addWeeks(weekStartStr(todayStr()), 1), rerender));
   root.querySelector('#plan-settings')?.addEventListener('click', () => showScreen('settings'));
   root.querySelector('#plan-fill')?.addEventListener('click', () => {
@@ -221,6 +252,7 @@ async function openPlanDaySheet(date, rerender) {
   const pd     = planDay(plan, date, await getEntriesByDate(date), today);
   const future = date >= today;
   const d = strToDate(date);
+  const tNow = dayTargets(plan, date, pd.dayType);
   const moveDays = weekDays(monday).filter(x => x >= today && x !== date);
 
   const itemHtml = i => `
@@ -249,6 +281,10 @@ async function openPlanDaySheet(date, rerender) {
       <button class="pill${pd.override === 'light' ? ' selected' : ''}" data-type="light">Light</button>
     </div>
 
+    ${future ? `<div class="section-label" style="margin-top:14px;">Targets this day</div>
+      <div class="pd-targets">${DAY_TARGETS.map(f => `<label><span>${f.label}</span>
+        <input type="text" inputmode="numeric" autocomplete="off" class="input-field mono" data-pd-t="${f.key}" value="${tNow[f.key]}"></label>`).join('')}</div>` : ''}
+
     <div class="section-label" style="margin-top:14px;">Rest: injury or illness</div>
     ${pd.rest ? `
       <p style="font-size:13px;margin-bottom:8px;">${REST_KINDS[pd.rest.kind]}${pd.rest.note ? `: ${escapeHtml(pd.rest.note)}` : ''}. Sessions this day don't count as missed.</p>
@@ -262,6 +298,10 @@ async function openPlanDaySheet(date, rerender) {
   const update = (fn, msg) => {
     const p = ensurePlan(monday) || { days: {}, confirmed: 'auto' };
     p.days = p.days || {};
+    /* Targets you typed are saved with whatever else you tapped */
+    for (const inp of c.querySelectorAll('[data-pd-t]')) {
+      if (inp.value.trim() !== String(tNow[inp.dataset.pdT]) && !setDayTarget(dayOf(p, date), inp.dataset.pdT, inp.value, pd.dayType)) return;
+    }
     fn(p);
     savePlan(monday, p);
     if (msg) showToast(msg);
@@ -293,11 +333,12 @@ async function openPlanDaySheet(date, rerender) {
     update(p => { dayOf(p, date).rest = { kind, note }; }, 'Marked as a rest day.');
   });
   c.querySelector('#pd-unrest')?.addEventListener('click', () => update(p => { delete dayOf(p, date).rest; }, 'Rest day removed.'));
-  c.querySelector('#pd-close').addEventListener('click', closeModal);
+  c.querySelector('#pd-close').addEventListener('click', () =>
+    [...c.querySelectorAll('[data-pd-t]')].some(i => i.value.trim() !== String(tNow[i.dataset.pdT])) ? update(() => {}, 'Targets saved.') : closeModal());
 }
 
 /* ----------------------------------------------------------
-   Week editor (used for next week's plan and the default week)
+   Week editor (used for the default week in Settings)
    days: [{ id, label, s: [] }]; onChange(days) after every edit
    ---------------------------------------------------------- */
 function weekEditorHtml(days) {
@@ -333,40 +374,103 @@ function bindWeekEditor(root, days, onChange) {
   draw();
 }
 
-/* Next week's plan (Sunday): starts from the default week */
+/* ----------------------------------------------------------
+   Planning grid: Mon to Sun, sessions + calorie, protein and step
+   targets. Past days of the current week are shown but locked.
+   days: [{ id, s, t?, type?, rest? }]
+   ---------------------------------------------------------- */
+const gridDayType = d => planDay({ days: { [d.id]: d } }, d.id, []).dayType;
+
+function planGridHtml(days, today) {
+  return `
+    <div class="pg-row pg-head"><span></span><span>Sessions</span>${DAY_TARGETS.map(f => `<span>${f.head}</span>`).join('')}</div>
+    ${days.map(d => {
+      const type = gridDayType(d), t = dayTargets({ days: { [d.id]: d } }, d.id, type), locked = d.id < today, dt = strToDate(d.id);
+      return `<div class="pg-row${locked ? ' pg-locked' : ''}" data-pg="${d.id}">
+        <span class="pg-day"><b>${DAY_SHORT[dt.getDay()]}</b><i>${dt.getDate()}</i></span>
+        <span class="pg-s">${d.s.map((k, i) => `<span class="we-chip">${PLAN_TYPES[k]?.label || k}${locked ? '' :
+          `<button class="we-x" data-we-del="${d.id}" data-i="${i}" aria-label="Remove ${PLAN_TYPES[k]?.label || k}">×</button>`}</span>`).join('')
+          || '<span class="pg-rest">Rest</span>'}${locked ? '' : `<button class="pg-add" data-we-open="${d.id}" aria-label="Add a session">+</button>`}</span>
+        ${DAY_TARGETS.map(f => `<input type="text" inputmode="numeric" autocomplete="off" class="input-field mono pg-in${d.t?.[f.key] !== undefined ? ' pg-own' : ''}"
+          data-pg-t="${f.key}" value="${t[f.key]}" aria-label="${DAY_FULL[dt.getDay()]} ${f.label}"${locked ? ' disabled' : ''}>`).join('')}
+        <div class="pill-group we-picker hidden" data-we-picker="${d.id}">
+          ${locked ? '' : Object.entries(PLAN_TYPES).map(([k, p]) => `<button class="pill" data-we-add="${d.id}" data-k="${k}">${p.label}</button>`).join('')}</div>
+      </div>`;
+    }).join('')}`;
+}
+
+function bindPlanGrid(root, days, onChange) {
+  const today = todayStr(), day = id => days.find(d => d.id === id);
+  const draw = () => {
+    root.innerHTML = planGridHtml(days, today);
+    const on = (sel, ev, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener(ev, () => fn(el)));
+    on('[data-we-open]', 'click', b => root.querySelector(`[data-we-picker="${b.dataset.weOpen}"]`).classList.toggle('hidden'));
+    on('[data-we-add]', 'click', b => { day(b.dataset.weAdd).s.push(b.dataset.k); draw(); });
+    on('[data-we-del]', 'click', b => { day(b.dataset.weDel).s.splice(+b.dataset.i, 1); draw(); });
+    /* Only the box itself changes, so moving to the next one keeps the keyboard up */
+    on('[data-pg-t]', 'change', inp => {
+      const d = day(inp.closest('[data-pg]').dataset.pg), key = inp.dataset.pgT, type = gridDayType(d);
+      setDayTarget(d, key, inp.value, type);
+      inp.value = dayTargets({ days: { [d.id]: d } }, d.id, type)[key];
+      inp.classList.toggle('pg-own', d.t?.[key] !== undefined);
+    });
+    onChange();
+  };
+  draw();
+}
+
 /* Week planner body; used in the popup and inline on the Sunday review.
-   Returns { confirm() } so a caller can confirm what's on screen. */
+   Starts from the default week. Returns { confirm() } so a caller can
+   confirm what's on screen. */
 function mountWeekPlanner(c, monday, { onConfirmed, showConfirm = true } = {}) {
-  const existing = getPlan(monday);
+  const existing = getPlan(monday), today = todayStr();
   const base = existing || planFromTemplate(monday);
-  const days = weekDays(monday).map(date => {
-    const d = strToDate(date);
-    return { id: date, label: `${DAY_SHORT[d.getDay()]} ${d.getDate()}`, s: [...planDayRec(base, date).s] };
-  });
-  const countOf = () => days.reduce((n, d) => n + d.s.filter(k => PLAN_TYPES[k]?.counts).length, 0);
+  const copyRec = r => ({ ...r, s: [...r.s], ...(r.t ? { t: { ...r.t } } : {}) });
+  const days = weekDays(monday).map(date => ({ ...copyRec(planDayRec(base, date)), id: date }));
+  const lastWeek = getPlan(addWeeks(monday, -1));
+  const isNow = monday === weekStartStr(today);
 
   c.innerHTML = `
     <p class="text-secondary" style="font-size:13px;margin-bottom:10px;">
-      ${existing?.confirmed ? 'Confirmed. You can still change it until Monday.' : 'Filled in from your default week. Tweak it, then confirm.'}</p>
-    <div class="wp-editor"></div>
+      ${isNow ? 'This week. Days gone by are locked.' : existing?.confirmed ? 'Confirmed. You can still change it.' : 'Filled in from your default week. Tweak it, then confirm.'}
+      Targets come from Settings (calories follow hard and light days). A number you change shows in blue. Clear it to go back.</p>
+    <div class="wp-editor pg"></div>
     <div style="font-size:13px;margin-top:10px;" class="wp-count"></div>
     <div class="btn-group mt-12">
+      <button class="btn btn-secondary btn-full wp-copy">Copy last week</button>
       <button class="btn btn-secondary btn-full wp-reset">Reset to default</button>
-      ${showConfirm ? '<button class="btn btn-primary btn-full wp-confirm">Confirm plan</button>' : ''}
-    </div>`;
+    </div>
+    ${showConfirm ? `<button class="btn btn-primary btn-full mt-8 wp-confirm">${isNow ? 'Save this week' : 'Confirm plan'}</button>` : ''}`;
 
-  const showCount = () => { c.querySelector('.wp-count').innerHTML = `<b class="mono">${countOf()}</b> sessions count towards the week (abs and wall ball not included).`; };
-  bindWeekEditor(c.querySelector('.wp-editor'), days, showCount);
-  showCount();
-  c.querySelector('.wp-reset').addEventListener('click', () => {
-    const t = planFromTemplate(monday);
-    days.forEach(d => { d.s = [...t.days[d.id].s]; });
-    bindWeekEditor(c.querySelector('.wp-editor'), days, showCount);
-    showCount();
+  const showCount = () => {
+    const n = days.reduce((a, d) => a + d.s.filter(k => PLAN_TYPES[k]?.counts).length, 0);
+    c.querySelector('.wp-count').innerHTML = `<b class="mono">${n}</b> session${n === 1 ? ' counts' : 's count'} towards the week (abs and wall ball not included).`;
+  };
+  const draw = () => bindPlanGrid(c.querySelector('.wp-editor'), days, showCount);
+  draw();
+
+  /* Sessions, targets and any hard / light choice; an injury or illness day isn't copied */
+  const fill = recOf => {
+    days.forEach((d, i) => {
+      if (d.id < today) return;
+      const { s = [], t, type } = recOf(i);
+      d.s = [...s];
+      if (t) d.t = { ...t }; else delete d.t;
+      if (type) d.type = type; else delete d.type;
+    });
+    draw();
+  };
+  c.querySelector('.wp-copy').addEventListener('click', () => {
+    if (!lastWeek) return showToast('No plan saved for the week before.', 'error');
+    const from = weekDays(addWeeks(monday, -1));
+    fill(i => planDayRec(lastWeek, from[i]));
+    showToast('Copied last week. Check it, then save.');
   });
+  c.querySelector('.wp-reset').addEventListener('click', () => fill(i => ({ s: planTemplate()[DOW_KEYS[i]] || [] })));
+
   const confirm = () => {
     const plan = { days: {}, confirmed: new Date().toISOString() };
-    days.forEach(d => { plan.days[d.id] = { ...planDayRec(existing, d.id), s: d.s }; });
+    days.forEach(({ id, ...rec }) => { plan.days[id] = rec; });
     savePlan(monday, plan);
     return plan;
   };
@@ -377,7 +481,7 @@ function mountWeekPlanner(c, monday, { onConfirmed, showConfirm = true } = {}) {
 function openWeekPlanner(monday, rerender) {
   const c = document.createElement('div');
   openModal({ title: `Plan: week of ${fmtDate(monday)}`, content: c });
-  mountWeekPlanner(c, monday, { onConfirmed: () => { closeModal(); showToast('Plan confirmed.', 'success'); rerender(); } });
+  mountWeekPlanner(c, monday, { onConfirmed: () => { closeModal(); showToast('Plan saved.', 'success'); rerender(); } });
 }
 
 /* ----------------------------------------------------------

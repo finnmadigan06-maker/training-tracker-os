@@ -445,8 +445,8 @@ async function fillWeekMoney(root, monday) {
   const fund = moneySum('fund', entries, monday, to), inc = moneySum('income', entries, monday, to);
   const chip = (v, target) => target > 0 ? `<span class="chip chip-${v >= target ? 'good' : 'warn'}">● ${eur(v)} / ${eur(target)}</span>` : `<span class="chip chip-none">${eur(v)}</span>`;
   box.innerHTML = `
-    <div class="wc-head"><div class="form-label">Emergency fund<div class="form-sublabel">Total ${eur(moneySum('fund', entries))}</div></div>
-      <div class="wc-inputs">${chip(fund, t.fundWeekly)}<button class="btn btn-secondary btn-sm" data-wm="fund">+ Add</button></div></div>
+    <div class="wc-head"><div class="form-label">Emergency fund<div class="form-sublabel">Total ${eur(moneySum('fund', entries))} of ${eur(t.fundGoal)}</div></div>
+      <div class="wc-inputs">${chip(fund, 0)}<button class="btn btn-secondary btn-sm" data-wm="fund">+ Add</button></div></div>
     <div class="wc-head" style="margin-top:8px;"><div class="form-label">Side income</div>
       <div class="wc-inputs">${chip(inc, t.sideIncomeWeekly)}<button class="btn btn-secondary btn-sm" data-wm="income">+ Add</button></div></div>
     <button class="btn btn-ghost btn-sm" data-wm="page" style="padding-left:0;margin-top:6px;">Open Money ›</button>`;

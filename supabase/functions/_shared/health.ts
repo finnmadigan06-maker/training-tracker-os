@@ -177,3 +177,31 @@ export async function fetchVitals(token: string, from: string, to: string) {
   });
   return { vitals: out, errors };
 }
+
+/* Diagnosis only: what Google returns for the same nights, asked three ways.
+   Reports times, minutes and flags. Never tokens or ids. */
+export async function checkSleep(token: string, from: string, to: string, scopes: string | null) {
+  const filter = `sleep.interval.civil_end_time >= "${from}" AND sleep.interval.civil_end_time < "${addDays(to, 1)}"`;
+  const ask = async (name: string, path: string, params: Record<string, string>) => {
+    try {
+      const json = await api(token, `${path}?${new URLSearchParams({ pageSize: '25', ...params })}`);
+      const pts = json.dataPoints || [];
+      return { name, count: pts.length, more: !!json.nextPageToken, keys: Object.keys(json), points: pts.slice(0, 8).map((p: any) => {
+        const s = p.sleep || {}, i = s.interval || {};
+        return { fields: Object.keys(p), start: i.startTime, end: i.endTime, hasCivilEnd: !!civilDate(i.civilEndTime),
+          civilEnd: i.civilEndTime ?? null, minutesAsleep: s.summary?.minutesAsleep ?? null, type: s.type ?? null,
+          metadata: { ...(s.metadata || {}), externalId: undefined }, platform: p.dataSource?.platform ?? null };
+      }) };
+    } catch (e) { return { name, error: String((e as Error).message) }; }
+  };
+  const queries = await Promise.all([
+    ask('list, as the app asks now', '/dataTypes/sleep/dataPoints', { filter }),
+    ask('list, no date filter', '/dataTypes/sleep/dataPoints', {}),
+    ask('reconcile, same dates', '/dataTypes/sleep/dataPoints:reconcile', { filter }),
+  ]);
+  let used: any;
+  try { used = await fetchSleep(token, from, to); } catch (e) { used = { error: String((e as Error).message) }; }
+  const { vitals } = await fetchVitals(token, from, to);
+  return { from, to, sleepAllowed: !!scopes?.includes('googlehealth.sleep'), queries, appKeeps: used,
+    hrvNights: Object.keys(vitals).filter(d => vitals[d].hrv !== undefined).sort() };
+}

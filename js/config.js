@@ -203,9 +203,9 @@ const DEFAULT_CONFIG = {
     steps:         12000,
     wake:          '05:30',   /* weekdays */
     wakeGraceMin:  10,        /* up by 5:40 still counts */
-    fundWeekly:    250,       /* euro into the emergency fund a week */
+    fundWeekly:    250,       /* planned euro a week into the emergency fund (finish date only) */
     fundGoal:      6000,      /* emergency fund goal */
-    sideIncomeWeekly: 0,      /* side income a week, 0 = not set */
+    sideIncomeWeekly: 250,    /* side income a week, 0 = not set */
     weightKg:      71,
     weightBy:      '2027-03-01',
     photosUrl:     '',        /* progress photos album (link only) */
@@ -249,8 +249,8 @@ function loadConfig() {
   try {
     const stored = localStorage.getItem('tt_config');
     if (!stored) return deepClone(DEFAULT_CONFIG);
-    return migrateFitbitV2(migrateShooting14(migrateLifeOsV1(migrateBodyWeightSettings(
-      migrateMatchSettings(deepMerge(deepClone(DEFAULT_CONFIG), JSON.parse(stored)))))));
+    return migrateSideIncome250(migrateFitbitV2(migrateShooting14(migrateLifeOsV1(migrateBodyWeightSettings(
+      migrateMatchSettings(deepMerge(deepClone(DEFAULT_CONFIG), JSON.parse(stored))))))));
   } catch {
     return deepClone(DEFAULT_CONFIG);
   }
@@ -327,6 +327,16 @@ function migrateFitbitV2(cfg) {
   return cfg;
 }
 
+/* One-time: side income gets a 250 a week target (Finn, 2026-12-28) if none was set */
+function migrateSideIncome250(cfg) {
+  cfg.migrations = cfg.migrations || {};
+  if (cfg.migrations.sideIncome250) return cfg;
+  if (!(cfg.targets.sideIncomeWeekly > 0)) cfg.targets.sideIncomeWeekly = 250;
+  cfg.migrations.sideIncome250 = true;
+  localStorage.setItem('tt_config', JSON.stringify(cfg));
+  return cfg;
+}
+
 function saveConfig() {
   localStorage.setItem('tt_config', JSON.stringify(CONFIG));
 }
@@ -339,6 +349,7 @@ function resetConfig() {
   if (seasons?.length) CONFIG.seasons = seasons;
   if (sources?.length) CONFIG.money.sources = sources;
   if (yearPage) CONFIG.migrations = { ...CONFIG.migrations, yearPage };
+  CONFIG.migrations = { ...CONFIG.migrations, sideIncome250: true };
   saveConfig();
 }
 

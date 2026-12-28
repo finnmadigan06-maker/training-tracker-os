@@ -68,21 +68,23 @@ async function reviewNumbers(monday, data) {
   }
 
   /* Steps */
-  if (data.avgSteps) row('Avg steps', Math.round(data.avgSteps).toLocaleString('en-IE'), t.steps.toLocaleString('en-IE'), data.avgSteps >= t.steps);
+  const stepDays = days.filter(d => es.some(e => e.type === 'steps' && e.date === d));
+  const stepT = avg((stepDays.length ? stepDays : days).map(d => dayTargets(plan, d, 'light').steps));   /* steps don't depend on hard / light */
+  if (data.avgSteps) row('Avg steps', fmtInt(data.avgSteps), fmtInt(stepT), data.avgSteps >= stepT);
 
   /* Calories + protein (days typed in) */
   const nut = es.filter(e => e.type === 'nutrition' && e.calories > 0);
   if (nut.length) {
-    let over = 0, kcal = 0, prot = 0, protN = 0;
+    let over = 0, kcal = 0, prot = 0, protN = 0, protT = 0;
     for (const n of nut) {
-      const target = calorieTarget(await dayTypeFor(n.date));
-      if (n.calories > target + 300) over++;
+      const target = dayTargets(plan, n.date, await dayTypeFor(n.date));
+      if (n.calories > target.calories + 300) over++;
       kcal += n.calories;
-      if (n.protein > 0) { prot += n.protein; protN++; }
+      if (n.protein > 0) { prot += n.protein; protT += target.protein; protN++; }
     }
     row('Calories', `${Math.round(kcal / nut.length).toLocaleString('en-IE')} avg`, 'no day 300+ over', over === 0,
       `${nut.length} day${nut.length === 1 ? '' : 's'} logged${over ? `, ${over} over` : ''}`);
-    if (protN) row('Protein', `${Math.round(prot / protN)} g avg`, `${t.protein} g`, prot / protN >= t.protein);
+    if (protN) row('Protein', `${Math.round(prot / protN)} g avg`, `${Math.round(protT / protN)} g`, prot >= protT);
   }
 
   /* Weight */
@@ -102,12 +104,14 @@ async function reviewNumbers(monday, data) {
   row('Takeaway damage', `${data.takeawayDamage} pts`, `${ds.foodGreenMax} or fewer`, data.takeawayDamage <= ds.foodGreenMax);
   row('Drinks', `${data.drinksPoints} pts`, `${ds.drinksGreenMax} or fewer`, data.drinksPoints <= ds.drinksGreenMax);
 
-  /* Fund */
+  /* Money */
   const cash = await getEntriesByDateRange(monday, sunday);
   const fund = moneySum('fund', cash, monday, sunday), side = moneySum('income', cash, monday, sunday);
-  row('Emergency fund', eur(fund), eur(t.fundWeekly), fund >= t.fundWeekly);
   if (t.sideIncomeWeekly > 0) row('Side income', eur(side), eur(t.sideIncomeWeekly), side >= t.sideIncomeWeekly);
   else if (side) row('Side income', eur(side), '', null);
+  /* Lump deposits: the running total, not judged by the week */
+  row('Emergency fund', eur(moneySum('fund', await getEntriesByType('fund'), '0000', last)), `${eur(t.fundGoal)} in total`, null,
+    fund ? `${eur(fund)} this week` : '');
 
   /* Recovery light */
   const nights = await loadRecoveryNights(sunday, 60);
@@ -170,10 +174,11 @@ async function renderSundayReview() {
         placeholder="${q.ph}" value="${escapeHtml(rec[q.key] || '')}" style="width:100%;">`).join('')}`;
     frag.appendChild(qs);
 
+    const canPlan = weekSundayStr(next) >= todayStr();   /* an old review leaves that week's plan alone */
     const pl = document.createElement('div');
     pl.className = 'card';
     pl.innerHTML = `<div class="card-title">Plan next week (w/c ${fmtDate(next)})</div><div id="rv-plan"></div>`;
-    frag.appendChild(pl);
+    if (canPlan) frag.appendChild(pl);
 
     const fin = document.createElement('div');
     fin.innerHTML = `<button class="btn btn-primary btn-full" id="rv-finish" style="margin:4px 0 24px;">${rec.doneAt ? 'Save changes' : 'Finish review'}</button>`;
@@ -183,7 +188,7 @@ async function renderSundayReview() {
     body.appendChild(frag);
     body.scrollTop = 0;
 
-    const planner = mountWeekPlanner(body.querySelector('#rv-plan'), next, { showConfirm: false });
+    const planner = canPlan && mountWeekPlanner(body.querySelector('#rv-plan'), next, { showConfirm: false });
     const answers = () => Object.fromEntries(REVIEW_QUESTIONS.map(q => [q.key, body.querySelector(`#rv-${q.key}`).value.trim()]));
     let t;
     body.querySelectorAll('.rv-q + input').forEach(inp => inp.addEventListener('input', () => {
@@ -195,8 +200,8 @@ async function renderSundayReview() {
       const a = answers();
       if (!a.win && !a.slip && !a.rule) return showToast('Add at least one line first.', 'error');
       setWeekRec(monday, { review: { ...a, doneAt: new Date().toISOString() } });
-      planner.confirm();
-      showToast(`Review saved, next week planned.${a.rule ? ` Rule: ${a.rule}` : ''}`, 'success');
+      if (planner) planner.confirm();
+      showToast(`Review saved${planner ? ', next week planned' : ''}.${a.rule ? ` Rule: ${a.rule}` : ''}`, 'success');
       _reviewMonday = null;
       showScreen('home');
     });

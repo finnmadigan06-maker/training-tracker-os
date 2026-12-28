@@ -62,7 +62,7 @@ async function renderToday({ keepTyped = true } = {}) {
     frag.appendChild(buildDietSection(takeaways, desserts, drink));
     frag.appendChild(buildMonsterTodayCard(_selectedDate));
     frag.appendChild(buildStepsSection(steps));
-    frag.appendChild(buildNutritionSection(nutrition, dayType));
+    frag.appendChild(buildNutritionSection(nutrition, dayType, dayTargets(getPlan(weekStartStr(_selectedDate)), _selectedDate, dayType)));
     frag.appendChild(buildBodyweightSection(weights));
     frag.appendChild(buildLoggedSection(todayEntries));
 
@@ -499,8 +499,8 @@ function calorieTarget(dayType) {
   return dayType === 'hard' ? t.caloriesHard : dayType === 'light' ? t.caloriesLight : t.caloriesBase;
 }
 
-function buildNutritionSection(entry, dayType) {
-  const t = CONFIG.targets, kcalT = calorieTarget(dayType);
+function buildNutritionSection(entry, dayType, t) {
+  const kcalT = t.calories;
   const has = !!entry;
   const over = has && entry.calories - kcalT;
   const status = has ? `
@@ -512,7 +512,7 @@ function buildNutritionSection(entry, dayType) {
   div.className = 'card';
   div.innerHTML = `
     <div class="card-title">Calories + protein</div>
-    <div class="form-sublabel" style="margin-bottom:10px;">From MyFitnessPal before bed. ${dayType === 'hard' ? 'Hard' : 'Light'} day target: ${kcalT.toLocaleString('en-IE')} kcal, ${t.protein} g protein.</div>
+    <div class="form-sublabel" style="margin-bottom:10px;">From MyFitnessPal before bed. Target for this ${dayType} day: ${kcalT.toLocaleString('en-IE')} kcal, ${t.protein} g protein.</div>
     <div style="display:flex;gap:8px;align-items:center;">
       <input type="text" inputmode="numeric" autocomplete="off" class="input-field input-field-sm mono" id="cal-input"
         placeholder="kcal" value="${has ? entry.calories : ''}" style="flex:1;min-width:0;">

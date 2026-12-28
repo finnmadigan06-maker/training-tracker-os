@@ -104,6 +104,7 @@ function buildTargetsCard() {
   const t = CONFIG.targets, c = CONFIG.weeklyChecks;
   const head = txt => `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">${txt}</div>`;
   return card('Targets', `
+    <div class="form-sublabel">Food and steps fill in each week's plan. Change a single day in the plan itself.</div>
     ${head('Food')}
     ${sRow('Calories', 'kcal, average day', 'targets.caloriesBase', t.caloriesBase, 1000, 6000, false, '', 10)}
     ${sRow('Calories, hard day', 'kcal', 'targets.caloriesHard', t.caloriesHard, 1000, 6000, false, '', 10)}
@@ -114,7 +115,7 @@ function buildTargetsCard() {
     ${sRowStr('Wake', 'weekdays', 'targets.wake', t.wake, 'time')}
     ${sRow('Wake grace', 'minutes after the wake target that still count', 'targets.wakeGraceMin', t.wakeGraceMin, 0, 60)}
     ${head('Weekly')}
-    ${sRow('Emergency fund', '€ a week', 'targets.fundWeekly', t.fundWeekly, 0, 10000, false, '', 5)}
+    ${sRow('Emergency fund plan', '€ a week, only for the finish date', 'targets.fundWeekly', t.fundWeekly, 0, 10000, false, '', 5)}
     ${sRow('Side income', '€ a week (0 = not set)', 'targets.sideIncomeWeekly', t.sideIncomeWeekly, 0, 10000, false, '', 5)}
     ${sRow('Emergency fund goal', '€ in total', 'targets.fundGoal', t.fundGoal, 0, 1000000, false, '', 50)}
     ${head('Body and tests')}
@@ -270,7 +271,6 @@ function buildRecoveryCard() {
     ${sRow('Sauna', 'min for full score', 'recovery.saunaTargetMin', r.saunaTargetMin, 5, 180)}
     ${sRow('Cold water', 'sessions for full score', 'recovery.coldTargetSessions', r.coldTargetSessions, 1, 10)}
     ${sRow('Stretch / mobility', 'min for full score', 'recovery.stretchTargetMin', r.stretchTargetMin, 5, 180)}
-    ${sRow('Sauna tick on Home', 'min logged by one tap', 'recovery.saunaTickMin', r.saunaTickMin, 1, 60)}
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">Recovery light (Fitbit)</div>
     ${sRow('Resting HR above normal', 'bpm over your 14-morning average counts as off', 'recoveryLight.rhrUpBpm', CONFIG.recoveryLight.rhrUpBpm, 1, 20)}
     ${sRow('Off mornings for amber', 'resting HR, in a row', 'recoveryLight.mornings', CONFIG.recoveryLight.mornings, 1, 5)}
