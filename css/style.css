@@ -1746,4 +1746,3 @@ button.phase-badge:active { opacity: 0.75; }
 .tick-cans b { font-size: 16px; color: var(--text); }
 .tick-cans.late { background: #FEF3E9; border-color: #F5D5B2; color: #7A3608; }
 .cans-late { font-size: 11px; }
-.sleep-report { margin-top: 12px; font-size: 11px; white-space: pre-wrap; word-break: break-word; color: var(--text-secondary); }

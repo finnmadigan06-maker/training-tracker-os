@@ -65,7 +65,6 @@ export function addDays(s: string, n: number) {
   return d.toISOString().slice(0, 10);
 }
 const civilDate = (c: any) => c?.date ? `${c.date.year}-${String(c.date.month).padStart(2, '0')}-${String(c.date.day).padStart(2, '0')}` : null;
-const civilTime = (c: any) => `${String(c?.time?.hours ?? 0).padStart(2, '0')}:${String(c?.time?.minutes ?? 0).padStart(2, '0')}`;
 const dateObj = (s: string) => ({ year: +s.slice(0, 4), month: +s.slice(5, 7), day: +s.slice(8, 10) });
 const num = (v: any) => (v === undefined || v === null || v === '' || isNaN(Number(v))) ? null : Number(v);
 
@@ -115,6 +114,18 @@ export async function fetchSteps(token: string, from: string, to: string) {
   return out;
 }
 
+/* Local date and time of an instant. Google documents civilStartTime /
+   civilEndTime on sleep but leaves them out of real replies, so this works
+   from the instant itself: its own UTC offset ("3600s") when given, else Irish time. */
+function localParts(iso: string, offset?: string) {
+  const at = Date.parse(iso);
+  if (isNaN(at)) return null;
+  const secs = /^-?\d+(\.\d+)?s$/.test(offset || '') ? parseFloat(offset!) : null;
+  const s = new Intl.DateTimeFormat('sv-SE', { timeZone: secs === null ? TZ : 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit' }).format(new Date(at + (secs ?? 0) * 1000));
+  return { date: s.slice(0, 10), time: s.slice(11, 16) };
+}
+
 /* Main sleep per wake date */
 export async function fetchSleep(token: string, from: string, to: string) {
   const pts = await listAll(token, 'sleep',
@@ -123,14 +134,15 @@ export async function fetchSleep(token: string, from: string, to: string) {
   for (const p of pts) {
     const s = p.sleep;
     if (!s?.interval) continue;
-    const date = civilDate(s.interval.civilEndTime);
-    if (!date) continue;
+    const start = localParts(s.interval.startTime, s.interval.startUtcOffset), end = localParts(s.interval.endTime, s.interval.endUtcOffset);
+    if (!start || !end) continue;
+    const date = end.date;
     const inBedMin = Math.round((Date.parse(s.interval.endTime) - Date.parse(s.interval.startTime)) / 60000);
     const asleep = num(s.summary?.minutesAsleep) ?? inBedMin;
     const nap = s.metadata?.nap === true || s.metadata?.mainSleep === false;
     const rec = {
-      sleepStart: civilTime(s.interval.civilStartTime),
-      wakeTime: civilTime(s.interval.civilEndTime),
+      sleepStart: start.time,
+      wakeTime: end.time,
       minutesAsleep: asleep,
       hoursAsleep: Math.round(asleep / 60 * 100) / 100,
       minutesInBed: inBedMin,
@@ -176,32 +188,4 @@ export async function fetchVitals(token: string, from: string, to: string) {
     }
   });
   return { vitals: out, errors };
-}
-
-/* Diagnosis only: what Google returns for the same nights, asked three ways.
-   Reports times, minutes and flags. Never tokens or ids. */
-export async function checkSleep(token: string, from: string, to: string, scopes: string | null) {
-  const filter = `sleep.interval.civil_end_time >= "${from}" AND sleep.interval.civil_end_time < "${addDays(to, 1)}"`;
-  const ask = async (name: string, path: string, params: Record<string, string>) => {
-    try {
-      const json = await api(token, `${path}?${new URLSearchParams({ pageSize: '25', ...params })}`);
-      const pts = json.dataPoints || [];
-      return { name, count: pts.length, more: !!json.nextPageToken, keys: Object.keys(json), points: pts.slice(0, 8).map((p: any) => {
-        const s = p.sleep || {}, i = s.interval || {};
-        return { fields: Object.keys(p), start: i.startTime, end: i.endTime, hasCivilEnd: !!civilDate(i.civilEndTime),
-          civilEnd: i.civilEndTime ?? null, minutesAsleep: s.summary?.minutesAsleep ?? null, type: s.type ?? null,
-          metadata: { ...(s.metadata || {}), externalId: undefined }, platform: p.dataSource?.platform ?? null };
-      }) };
-    } catch (e) { return { name, error: String((e as Error).message) }; }
-  };
-  const queries = await Promise.all([
-    ask('list, as the app asks now', '/dataTypes/sleep/dataPoints', { filter }),
-    ask('list, no date filter', '/dataTypes/sleep/dataPoints', {}),
-    ask('reconcile, same dates', '/dataTypes/sleep/dataPoints:reconcile', { filter }),
-  ]);
-  let used: any;
-  try { used = await fetchSleep(token, from, to); } catch (e) { used = { error: String((e as Error).message) }; }
-  const { vitals } = await fetchVitals(token, from, to);
-  return { from, to, sleepAllowed: !!scopes?.includes('googlehealth.sleep'), queries, appKeeps: used,
-    hrvNights: Object.keys(vitals).filter(d => vitals[d].hrv !== undefined).sort() };
 }

@@ -149,8 +149,7 @@ function buildFitbitCard() {
     <div class="btn-group">
       <button class="btn btn-secondary" id="fb-sync">Pull now</button>
       <button class="btn btn-secondary" id="fb-disconnect">Disconnect</button>
-    </div>
-    <button class="btn btn-ghost btn-full" id="fb-check" style="margin-top:6px;">Check sleep</button>` : `
+    </div>` : `
     <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">Connect once and your steps, sleep, resting HR, HRV and skin temperature fill in automatically. You'll approve it on Google's page.</div>
     <button class="btn btn-primary btn-full" id="fb-connect">Connect Fitbit</button>`;
   const div = card('Fitbit', body);
@@ -172,36 +171,12 @@ function attachFitbitHandlers(root) {
     } catch (err) { showToast(`Fitbit: ${err.message}`, 'error'); }
     refreshFitbitCard();
   });
-  root.querySelector('#fb-check')?.addEventListener('click', async e => {
-    e.target.disabled = true; e.target.textContent = 'Asking Google…';
-    try { showSleepCheck((await fitbitCall('sleepcheck')).report); }
-    catch (err) { showToast(`Sleep check: ${err.message}`, 'error'); }
-    refreshFitbitCard();
-  });
   root.querySelector('#fb-disconnect')?.addEventListener('click', () => {
     confirmAction('Disconnect Fitbit? Days already pulled stay. New days won’t fill in until you connect again.', async () => {
       try { await fitbitCall('disconnect'); showToast('Fitbit disconnected.'); }
       catch (err) { showToast(`Could not disconnect: ${err.message}`, 'error'); }
       refreshFitbitCard();
     });
-  });
-}
-
-/* What Google returned for recent sleep: short version on top, all of it to copy */
-function showSleepCheck(r) {
-  const c = document.createElement('div');
-  const kept = r.appKeeps?.error ? 'error' : Object.keys(r.appKeeps || {}).length;
-  c.innerHTML = `
-    <div class="entry-row"><span>Sleep permission</span><b>${r.sleepAllowed ? 'yes' : 'no'}</b></div>
-    <div class="entry-row"><span>Nights with HRV</span><b class="mono">${r.hrvNights.length}</b></div>
-    ${r.queries.map(q => `<div class="entry-row"><span>${escapeHtml(q.name)}</span><b class="mono">${q.error ? 'error' : `${q.count} found`}</b></div>`).join('')}
-    <div class="entry-row"><span>Nights the app keeps</span><b class="mono">${kept}</b></div>
-    <button class="btn btn-primary btn-full mt-12" id="sc-copy">Copy full report</button>
-    <pre class="sleep-report">${escapeHtml(JSON.stringify(r, null, 1))}</pre>`;
-  openModal({ title: 'Sleep check', content: c });
-  c.querySelector('#sc-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(JSON.stringify(r)); showToast('Copied.'); }
-    catch { showToast('Could not copy. Take a screenshot instead.', 'error'); }
   });
 }
 

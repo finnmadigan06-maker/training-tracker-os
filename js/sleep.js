@@ -234,8 +234,10 @@ function attachSleepHandlers(current) {
   body.querySelector('#sleep-delete')?.addEventListener('click', () => {
     confirmAction('Remove the hand-entered sleep for this night?', async () => {
       if (current?.id) await deleteEntry(current.id);
-      showToast('Removed. Fitbit fills it on the next pull.');
-      if (typeof fitbitSync === 'function') fitbitSync(true).catch(() => {});
+      showToast('Removed. Asking Fitbit for this night…');
+      renderSleep();
+      /* The cloud must lose the typed night first, or the sync still sees it and leaves it alone */
+      try { await cloudFlush(); await fitbitSync(true); } catch { /* fills in on the next sync */ }
       renderSleep();
     });
   });

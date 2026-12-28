@@ -1,14 +1,13 @@
 /* ============================================================
    fitbit  --  called by the app (signed-in user's token required)
-   POST { action: 'status' | 'connect' | 'sync' | 'sleepcheck' | 'disconnect' }
-   sleepcheck: read only, reports what Google returns for recent sleep
+   POST { action: 'status' | 'connect' | 'sync' | 'disconnect' }
    sync: pulls steps, sleep, resting HR, HRV and skin temperature
    from the Google Health API and writes them into `entries`
    (the app then pulls them like any other change).
    ============================================================ */
 import {
   admin, env, SCOPES, callbackUrl, makeState, tokenRequest,
-  localDate, addDays, fetchSteps, fetchSleep, fetchVitals, checkSleep,
+  localDate, addDays, fetchSteps, fetchSleep, fetchVitals,
 } from '../_shared/health.ts';
 
 const CORS = {
@@ -64,12 +63,6 @@ Deno.serve(async req => {
       if (!link) return reply({ ...status(), error: 'Fitbit is not connected' }, 400);
       const result = await runSync(db, userId, link);
       return reply({ ...result, connected: true, lastSync: new Date().toISOString(), lastError: result.warnings.join(' | ') || null });
-    }
-
-    if (action === 'sleepcheck') {
-      if (!link) return reply({ error: 'Fitbit is not connected' }, 400);
-      const tok = await tokenRequest({ grant_type: 'refresh_token', refresh_token: link.refresh_token });
-      return reply({ report: await checkSleep(tok.access_token, addDays(localDate(), -SYNC_DAYS), localDate(), link.scopes) });
     }
 
     return reply({ error: `Unknown action ${action}` }, 400);
