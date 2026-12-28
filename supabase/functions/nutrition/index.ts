@@ -1,7 +1,8 @@
 /* ============================================================
    nutrition  --  calories + protein from the iPhone Shortcut
    Two callers:
-     The Shortcut: header x-life-key, POST { calories, protein }
+     The Shortcut: POST { key, calories, protein }
+       (or the key in an x-life-key header)
        Saves today's totals. That is all the key can do.
      The app (signed-in user's token): POST { action: 'status' | 'create' | 'remove' }
    Only a fingerprint (SHA-256) of the key is stored, so the key
@@ -28,22 +29,24 @@ Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return reply({ error: 'POST only' }, 405);
   try {
-    const key = req.headers.get('x-life-key');
-    return key !== null ? await fromShortcut(req, key.trim()) : await fromApp(req);
+    const body = await req.json().catch(() => null);
+    const key = req.headers.get('x-life-key') || body?.key;
+    /* spaces and line breaks picked up when pasting are dropped */
+    if (typeof key === 'string') return await fromShortcut(body, key.replace(/\s/g, ''));
+    return await fromApp(req, body);
   } catch (e) {
     console.error(e);
     return reply({ ok: false, error: 'Something went wrong' }, 500);
   }
 });
 
-async function fromShortcut(req: Request, key: string) {
+async function fromShortcut(body: any, key: string) {
   const db = admin();
   if (!/^[0-9a-f]{64}$/.test(key)) return reply({ ok: false, error: 'Wrong key' }, 401);
   const { data: link, error } = await db.from('nutrition_key').select('user_id').eq('key_hash', await fingerprint(key)).maybeSingle();
   if (error) throw error;
   if (!link) return reply({ ok: false, error: 'Wrong key' }, 401);
 
-  const body = await req.json().catch(() => null);
   const date = localDate(), id = `nutrition-${date}`;
   const { data: row, error: rerr } = await db.from('entries').select('data').eq('user_id', link.user_id).eq('id', id).maybeSingle();
   if (rerr) throw rerr;
@@ -56,13 +59,13 @@ async function fromShortcut(req: Request, key: string) {
   return reply({ ok: d.ok, message: d.message }, d.ok ? 200 : 422);
 }
 
-async function fromApp(req: Request) {
+async function fromApp(req: Request, body: any) {
   const db = admin();
   const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   const { data: u, error: uerr } = await db.auth.getUser(jwt);
   if (uerr || !u?.user) return reply({ error: 'Not signed in' }, 401);
   const userId = u.user.id;
-  const action = (await req.json().catch(() => ({})))?.action || 'status';
+  const action = body?.action || 'status';
 
   if (action === 'create') {   /* replaces any earlier key */
     const key = hex(crypto.getRandomValues(new Uint8Array(32)));
