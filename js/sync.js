@@ -216,7 +216,12 @@ function cloudPendingCount() {
   return Object.keys(o.entries).length + Object.keys(o.state).length + (o.replaceAll ? 1 : 0);
 }
 
+/* Goes up with every change made on this device, so a pull can tell that
+   something was logged while it was running, even if it's already sent */
+let _cloudEdits = 0;
+
 function cloudQueueEntries(entries) {
+  _cloudEdits++;
   const o = cloudLoadOutbox();
   entries.forEach(e => { o.entries[e.id] = { op: 'put', row: entryToRow(e) }; });
   cloudSaveOutbox(o);
@@ -226,6 +231,7 @@ function cloudQueueEntries(entries) {
 function cloudQueueEntry(entry)  { cloudQueueEntries([entry]); }
 
 function cloudQueueDelete(id) {
+  _cloudEdits++;
   const o = cloudLoadOutbox();
   o.entries[id] = { op: 'delete' };
   cloudSaveOutbox(o);
@@ -234,6 +240,7 @@ function cloudQueueDelete(id) {
 
 /* Import: the cloud's entries are replaced by these */
 function cloudQueueReplaceAll(entries) {
+  _cloudEdits++;
   const o = cloudLoadOutbox();
   o.replaceAll = true;
   o.entries = {};
@@ -243,6 +250,7 @@ function cloudQueueReplaceAll(entries) {
 }
 
 function cloudQueueState(lsKey) {
+  _cloudEdits++;
   const o = cloudLoadOutbox();
   o.state[lsKey] = (o.state[lsKey] || 0) + 1;
   cloudSaveOutbox(o);
@@ -323,21 +331,28 @@ async function cloudFlushOnce() {
 }
 
 /* ----------------------------------------------------------
-   Pull: write the cloud copy onto this device
+   Pull: write the cloud copy onto this device. Anything logged while
+   it's being written is kept on top of it.
    ---------------------------------------------------------- */
 async function cloudApplyLocal(cloud) {
+  const edits = _cloudEdits;
   await openDB();
   const tx    = _db.transaction([STORE], 'readwrite');
   const store = tx.objectStore(STORE);
-  store.clear();
-  cloud.entries.forEach(e => store.put(e));
+  store.clear().onsuccess = () => {
+    const o = cloudLoadOutbox();
+    if (!o.replaceAll) cloud.entries.forEach(e => store.put(e));
+    Object.entries(o.entries).forEach(([id, x]) => x.op === 'put' ? store.put(rowToEntry(x.row)) : store.delete(id));
+  };
   await new Promise((resolve, reject) => {
     tx.oncomplete = resolve;
     tx.onerror    = ev => reject(ev.target.error);
   });
 
+  const waiting = cloudLoadOutbox().state;   /* changed here since the pull: ours is newer */
   cloudMutedWrite(() => {
     Object.keys(CLOUD_STATE_KEYS).forEach(ls => {
+      if (ls in waiting) return;
       if (ls in cloud.state) localStorage.setItem(ls, cloud.state[ls]);
       else localStorage.removeItem(ls);
     });
@@ -346,8 +361,10 @@ async function cloudApplyLocal(cloud) {
   /* Drop the in-memory copies so every screen reads the new data */
   _weeks = null;
   _monsters = null;
+  /* Something changed meanwhile: forget the fingerprint so the next sync pulls again */
+  if (_cloudEdits === edits) _lsSet.call(localStorage, CLOUD_SIG_KEY, cloud.sig);
+  else _lsRemove.call(localStorage, CLOUD_SIG_KEY);
   CONFIG = loadConfig();   /* may re-run a settings migration; that is queued as normal */
-  _lsSet.call(localStorage, CLOUD_SIG_KEY, cloud.sig);
 }
 
 /* ----------------------------------------------------------
@@ -361,14 +378,19 @@ function cloudSync() {
   _syncing = (async () => {
     try {
       if (!cloudSignedIn()) return 'signed-out';
-      const empty = await cloudFlush();
-      if (!empty) return 'offline';
-      const cloud = await cloudFetchAll();
-      _lsSet.call(localStorage, CLOUD_SYNCED_AT, new Date().toISOString());
-      if (cloud.sig === localStorage.getItem(CLOUD_SIG_KEY)) return 'same';
-      if (cloudPendingCount()) return 'same';   /* something was logged meanwhile: pull next time */
-      await cloudApplyLocal(cloud);
-      return 'changed';
+      for (let i = 0; i < 3; i++) {
+        const empty = await cloudFlush();
+        if (!empty) return 'offline';
+        const edits = _cloudEdits;
+        const cloud = await cloudFetchAll();
+        _lsSet.call(localStorage, CLOUD_SYNCED_AT, new Date().toISOString());
+        /* Logged during the download: that copy may be out of date, so send and fetch again */
+        if (_cloudEdits !== edits || cloudPendingCount()) continue;
+        if (cloud.sig === localStorage.getItem(CLOUD_SIG_KEY)) return 'same';
+        await cloudApplyLocal(cloud);
+        return 'changed';
+      }
+      return 'same';   /* still logging: pull next time */
     } catch (err) {
       if (err instanceof CloudAuthError) return 'signed-out';
       return 'offline';
