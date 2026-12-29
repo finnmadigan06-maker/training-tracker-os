@@ -220,7 +220,11 @@ function ensureWallBallGoal() {
 /* ----------------------------------------------------------
    Init: open DB, sign in and sync with the cloud, then show Today
    ---------------------------------------------------------- */
-if (!fitbitReturnWithoutSession()) openDB()
+/* Wait for every script: the data can arrive before the later files have
+   loaded, and Home would then stay blank */
+const scriptsReady = new Promise(done => document.readyState === 'loading'
+  ? document.addEventListener('DOMContentLoaded', done, { once: true }) : done());
+if (!fitbitReturnWithoutSession()) scriptsReady.then(() => openDB())
   .then(() => cloudStart())
   .then(() => ensureWallBallGoal())
   .then(() => ensureYearSeed())
@@ -236,8 +240,9 @@ if (!fitbitReturnWithoutSession()) openDB()
       .catch(err => console.warn('Match defaults update skipped:', err));
   })
   .catch((err) => {
-    document.getElementById('today-body').innerHTML =
-      `<div class="card"><p class="text-secondary">Could not open database: ${err.message}</p></div>`;
+    console.error('Start-up failed:', err);
+    document.getElementById('home-body').innerHTML =
+      `<div class="card"><p class="text-secondary">Could not start: ${escapeHtml(err.message)}. Close the app and open it again.</p></div>`;
   });
 
 /* ----------------------------------------------------------
