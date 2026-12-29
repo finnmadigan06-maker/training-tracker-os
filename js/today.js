@@ -864,6 +864,7 @@ function openSessionModal({ title, groups = [], selected = {}, preset, toEntry, 
       minutes, rpe, load: calcLoad(minutes, rpe), manual: f.manual() };
     await saveActivity(entry, existing);
     closeModal(); showToast(`${entry.label} logged.`); renderToday();
+    if (!existing && isMatch(entry)) openMatchForm({ entry });
   });
 }
 
@@ -897,7 +898,11 @@ function openActivityModal(key, existing) {
 }
 
 async function saveActivity(entry, existing) {
-  if (existing) { entry.id = existing.id; await putEntry(entry); }
+  if (existing) {
+    entry.id = existing.id;
+    if (existing.match) entry.match = existing.match;   /* editing the session keeps the match details */
+    await putEntry(entry);
+  }
   else await addEntry(entry);
 }
 

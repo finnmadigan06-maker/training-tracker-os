@@ -30,11 +30,12 @@ const ENTRY_TYPES = {
   INCOME:     'income',
   NETWORTH:   'networth',
   EVENT:      'event',     /* Year page: see year.js */
+  FIXTURE:    'fixture',   /* matches still to come: see matches.js */
 };
 
 /* Not part of the training log: these never count as a logged day or
    stretch the week history back */
-const SIDE_TYPES = new Set(['test', 'fund', 'income', 'networth', 'event']);
+const SIDE_TYPES = new Set(['test', 'fund', 'income', 'networth', 'event', 'fixture']);
 
 let _db = null;
 

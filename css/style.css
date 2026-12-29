@@ -1746,3 +1746,39 @@ button.phase-badge:active { opacity: 0.75; }
 .tick-cans b { font-size: 16px; color: var(--text); }
 .tick-cans.late { background: #FEF3E9; border-color: #F5D5B2; color: #7A3608; }
 .cans-late { font-size: 11px; }
+
+/* Matches */
+#mf-newteam.hidden, #mf-newopp.hidden, #mf-twowrap.hidden { display: none; }
+.prog-tabs { display: flex; gap: 5px; padding: 2px 0; }
+@media (max-width: 365px) { .prog-tabs { gap: 3px; } .prog-tabs .pill { font-size: 11px; padding-left: 3px !important; padding-right: 3px !important; } }
+#matches-view { display: flex; flex-direction: column; gap: 12px; }
+#matches-view > * { margin: 0 !important; }
+.mt-fx { flex-wrap: wrap; }
+.mt-fx .entry-main { flex: 1 0 calc(100% - 90px); }
+.mt-fx .btn { margin-left: auto; }
+.mt-fx .btn + .btn { margin-left: 0; }
+.mt-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; }
+.mt-nums.three { grid-template-columns: repeat(3, 1fr); }
+.mt-nums.two { grid-template-columns: repeat(2, 1fr); }
+.mt-num { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mt-num span { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.mt-num .input-field { width: 100%; min-width: 0; text-align: center; padding-left: 4px; padding-right: 4px; }
+.mt-fixed { font-size: 18px; padding: 10px 0; text-align: center; }
+.mt-head { margin: 6px 0 -4px; }
+.mt-scale { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.mt-scale button { min-height: 42px; padding: 0; border: 1px solid var(--card-border); border-radius: 8px; background: var(--bg); font: inherit; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer; }
+.mt-scale button.selected { background: var(--accent); border-color: var(--accent); color: #fff; }
+.mt-overall { display: flex; align-items: baseline; gap: 6px; background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.mt-overall span { font-weight: 600; margin-right: auto; }
+.mt-overall b { font-size: 26px; line-height: 1; }
+.mt-overall i, .mt-meta { font-style: normal; font-size: 12px; color: var(--text-secondary); }
+.mt-meta { display: block; font-weight: 400; }
+.mt-sub { font-size: 12px; color: var(--text-secondary); }
+.mt-line { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13px; }
+.mt-line span { color: var(--text-secondary); flex-shrink: 0; }
+.mt-line b { text-align: right; }
+.mt-end { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.mt-end i { font-style: normal; font-size: 12px; color: var(--text-secondary); }
+.mt-opps { display: flex; flex-wrap: wrap; gap: 6px; }
+.mt-how summary { font-size: 13px; font-weight: 600; cursor: pointer; }
+.mt-how p { font-size: 13px; color: var(--text-secondary); margin: 8px 0 0; }

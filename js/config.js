@@ -225,6 +225,21 @@ const DEFAULT_CONFIG = {
     ],
   },
 
+  /* Matches (gone: deleted, name kept for old games). Teams share an opponents list */
+  matches: {
+    teams: [
+      { id: 'jah',  name: 'Junior A Hurling',  sport: 'hurling',  list: 'junior' },
+      { id: 'jaf',  name: 'Junior A Football', sport: 'football', list: 'junior' },
+      { id: 'u21h', name: 'U21 A Hurling',     sport: 'hurling',  list: 'u21' },
+      { id: 'u21f', name: 'U21 A Football',    sport: 'football', list: 'u21' },
+    ],
+    lists: {
+      junior: { name: 'Junior', opponents: [{ id: 'ballylooby', name: 'Ballylooby' }, { id: 'clonmelog', name: 'Clonmel Óg' }] },
+      u21:    { name: 'U21', opponents: [{ id: 'killenaule', name: 'Killenaule' }, { id: 'carrickswan', name: 'Carrick Swan' },
+        { id: 'kilsheelan', name: 'Kilsheelan' }, { id: 'mullinahone', name: 'Mullinahone' }, { id: 'fethard', name: 'Fethard' }, { id: 'ballingarry', name: 'Ballingarry' }] },
+    },
+  },
+
   /* Monster tracker money saved (weekly target is per week, see monsters.js) */
   monsters: {
     baselinePerDay: 3,      /* cans a day before tracking (old normal) */
@@ -345,7 +360,9 @@ function resetConfig() {
   const seasons = CONFIG.seasons;   /* past goals are grouped by these: never reset */
   const yearPage = CONFIG.migrations?.yearPage;   /* don't bring back events deleted since */
   const sources = CONFIG.money?.sources;   /* old side income points at these */
+  const matches = CONFIG.matches;   /* old games point at these teams */
   CONFIG = deepClone(DEFAULT_CONFIG);
+  if (matches) CONFIG.matches = matches;
   if (seasons?.length) CONFIG.seasons = seasons;
   if (sources?.length) CONFIG.money.sources = sources;
   if (yearPage) CONFIG.migrations = { ...CONFIG.migrations, yearPage };

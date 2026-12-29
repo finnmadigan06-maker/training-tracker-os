@@ -60,8 +60,8 @@ function monthBest(field, monthKey, pick = Math.max) {
   return vals.length ? pick(...vals) : null;
 }
 
-function nextCountdown(today) {
-  const items = [];
+function nextCountdown(today, fixtures = []) {
+  const items = nextFixtures(fixtures, today);
   loadGoals().filter(g => g.kind === 'deadline' && g.scope !== 'month' && !g.archived && g.end >= today)
     .forEach(g => items.push({ label: g.name, date: g.end }));
   const t = weightTarget();
@@ -159,7 +159,7 @@ async function renderHome() {
     const habit = activeHabit(today);
     const habitOn = habit && habit.start <= today ? evalHabit(habit, today) : null;
 
-    const cd = nextCountdown(today);
+    const cd = nextCountdown(today, await getEntriesByType('fixture'));
     const d = strToDate(today);
 
     body.innerHTML = `

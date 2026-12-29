@@ -1,7 +1,7 @@
 /* ============================================================
    PROGRESS SCREEN
-   Four views: Goals | Metrics | Weight | Monsters
-   (Metrics lives in metrics.js, Monsters in monsters.js)
+   Five views: Goals | Metrics | Matches | Weight | Monsters
+   (Metrics lives in metrics.js, Matches in matches.js, Monsters in monsters.js)
    ============================================================ */
 
 let _progView    = 'goals';
@@ -33,7 +33,7 @@ async function renderProgress() {
     frag.appendChild(buildProgTabs());
     if (_progView === 'monsters') frag.appendChild(buildMonsterSection(entries));
     else ({ weight: () => buildWeightView(entries, evals), metrics: () => buildMetricsView(entries, evals),
-      goals: () => buildGoalsView(evals) })[_progView]().forEach(el => frag.appendChild(el));
+      matches: () => buildMatchesView(entries), goals: () => buildGoalsView(evals) })[_progView]().forEach(el => frag.appendChild(el));
 
     body.innerHTML = '';
     body.appendChild(frag);
@@ -47,10 +47,10 @@ async function renderProgress() {
 function buildProgTabs() {
   const div = document.createElement('div');
   div.innerHTML = `
-    <div style="display:flex;gap:6px;padding:2px 0;">
-      ${[['goals', 'Goals'], ['metrics', 'Metrics'], ['weight', 'Weight'], ['monsters', 'Monsters']].map(([v, l]) => `
+    <div class="prog-tabs">
+      ${[['goals', 'Goals'], ['metrics', 'Metrics'], ['matches', 'Matches'], ['weight', 'Weight'], ['monsters', 'Monsters']].map(([v, l]) => `
         <button class="pill${_progView === v ? ' selected' : ''}" data-prog-view="${v}"
-          style="flex:1;justify-content:center;padding-left:4px;padding-right:4px;">${l}</button>`).join('')}
+          style="flex:1 0 auto;justify-content:center;padding-left:6px;padding-right:6px;">${l}</button>`).join('')}
     </div>`;
   return div.firstElementChild;
 }

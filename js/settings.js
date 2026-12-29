@@ -22,6 +22,7 @@ function renderSettings() {
   frag.appendChild(buildSeasonsCard());
   frag.appendChild(buildDefaultWeekCard());
   frag.appendChild(buildTargetsCard());
+  frag.appendChild(buildMatchSettingsCard());
   frag.appendChild(buildSourcesCard());
   frag.appendChild(buildGymCard());
   frag.appendChild(buildActivitiesCard());
@@ -373,6 +374,7 @@ function attachSettingsHandlers() {
     inp.addEventListener('input',  () => handleConfigChange(inp, true));
   });
 
+  attachMatchSettingsHandlers(body);
   attachSourcesHandlers(body);
 
   /* Time and date settings */
