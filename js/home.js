@@ -121,7 +121,7 @@ async function renderHome() {
     const cans  = cansOn(today), lateCan = cans.some(c => c.time > MONSTER_LATE);
     const night = todayE.find(e => e.type === 'sleep');
     const recLight = _homeRecLight = await loadRecoveryLight(today);
-    const reviewWeek = reviewPromptWeek();
+    const reviewWeek = reviewPromptWeek(), reviewMonth = await monthPromptKey(today);
     const rule = currentWeekRule();
     const nightH = sleepHoursOf(night);
     const sleepLine = night && (nightH !== null || night.restingHr || night.hrv) ? `
@@ -166,12 +166,18 @@ async function renderHome() {
           <div class="nmt-why">${flag.reasons.join(' · ')}${flag.twice ? ' · <b>2 days in a row</b>' : ''}</div>
         </div>` : ''}
 
-      ${reviewWeek ? `
+      ${reviewWeek && reviewMonth ? '<div class="rv-both">' : ''}${reviewWeek ? `
         <button class="card rv-prompt" data-open-review="${reviewWeek}">
           <span class="rv-prompt-ico">📝</span>
           <span><b>Sunday review</b><br><span class="text-secondary">3 one-liners + plan next week</span></span>
           <span class="rv-prompt-go">›</span>
         </button>` : ''}
+      ${reviewMonth ? `
+        <button class="card rv-prompt" data-open-month="${reviewMonth}">
+          <span class="rv-prompt-ico">🗓️</span>
+          <span><b>${monthName(reviewMonth)} review</b><br><span class="text-secondary">The month's numbers + ${monthName(shiftMonth(reviewMonth, 1))} goals</span></span>
+          <span class="rv-prompt-go">›</span>
+        </button>` : ''}${reviewWeek && reviewMonth ? '</div>' : ''}
       ${rule ? `<div class="rv-rule">📌 <b>This week's rule:</b> ${escapeHtml(rule)}</div>` : ''}
 
       <div class="card home-card">
@@ -256,6 +262,7 @@ function attachHomeHandlers(body) {
   attachCheckins(body, activeHabit(today), renderHome);
   body.querySelector('[data-cans]').addEventListener('click', () => { _progView = 'monsters'; showScreen('progress'); });
   body.querySelector('[data-open-review]')?.addEventListener('click', e => openSundayReview(e.currentTarget.dataset.openReview));
+  body.querySelector('[data-open-month]')?.addEventListener('click', e => openMonthlyReview(e.currentTarget.dataset.openMonth));
   body.querySelector('[data-countdown]')?.addEventListener('click', () => openYear());
   body.querySelector('[data-recovery]')?.addEventListener('click', () => openRecoverySheet(_homeRecLight));
   body.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => {

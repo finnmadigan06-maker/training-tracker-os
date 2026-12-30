@@ -1,5 +1,6 @@
 /* ============================================================
-   MONTHLY REVIEW  (History > Review)
+   MONTH VIEW  (History > Review)
+   The saved monthly review (monthly.js) on top, then the month in tiles.
    A week belongs to the month that contains its Thursday, so a
    month is a run of whole weeks. Everything is worked out from
    raw logs with the same scorer as the Week screen.
@@ -81,7 +82,7 @@ function buildMonthReview(all) {
   const prevRaw = monthSummary(shiftMonth(_reviewMonth, -1), all);
   /* Same sufficiency rule as weeks: 3+ days with any log */
   const prev = prevRaw && prevRaw.qualifies ? prevRaw : null;
-  const out  = [buildMonthNav(all)];
+  const out  = [buildMonthNav(all), buildSavedReviewCard(_reviewMonth, all)];
 
   if (!cur) { out.push(emptyCard('This month has no weeks yet.')); return out; }
 
@@ -281,6 +282,8 @@ function attachReviewHandlers() {
   const body = document.getElementById('history-body');
   body.querySelector('#month-prev')?.addEventListener('click', () => goMonth(-1));
   body.querySelector('#month-next')?.addEventListener('click', () => goMonth(1));
+  body.querySelector('[data-mr-open]')?.addEventListener('click', e => openMonthlyReview(e.currentTarget.dataset.mrOpen));
+  body.querySelectorAll('[data-mr-month]').forEach(b => b.addEventListener('click', () => { _reviewMonth = b.dataset.mrMonth; renderHistory(); }));
 }
 
 (function attachReviewSwipe() {

@@ -19,6 +19,7 @@
    metric 'checklist': items [{ id, name, sub?, booked?, bookedOn?, met? }] on the goal
    metric 'linked':    another goal's checklist, { goal: id, met: 3, booked: 2 }
    metric 'done':      a yes / no goal, doneOn on the goal
+   scope 'month' also has parent: the season goal it feeds (see goalParent)
    levelNotes {floor, target, stretch}, bonus: extra words shown on the card
    ============================================================ */
 

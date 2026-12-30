@@ -8,7 +8,7 @@
    Bump CACHE_VERSION when deploying a new build to force refresh.
    ============================================================ */
 
-const CACHE_VERSION = 'tt-v36';
+const CACHE_VERSION = 'tt-v37';
 const FONT_CACHE    = 'tt-fonts-v1';
 
 const APP_SHELL = [
@@ -45,6 +45,7 @@ const APP_SHELL = [
   './js/checkins.js',
   './js/planload.js',
   './js/review.js',
+  './js/monthly.js',
   './js/settings.js',
   './js/verify.js',
   './icons/icon.svg',

@@ -336,7 +336,7 @@ function statusClass(status) {
 }
 
 function goalCard(ev) {
-  const g = ev.goal, cur = ev.current;
+  const g = ev.goal, cur = ev.current, parent = g.scope === 'month' ? goalParent(g) : null;
   const div = document.createElement('div');
   div.className = 'card goal-card';
   if (!cur) { div.innerHTML = `<div class="goal-name">${escapeHtml(g.name)}</div>`; return div; }
@@ -380,6 +380,7 @@ function goalCard(ev) {
       <div style="min-width:0;">
         <div class="goal-name">${escapeHtml(g.name)}</div>
         <div class="goal-sub">${escapeHtml(describeGoal(g))}</div>
+        ${parent ? `<div class="goal-sub">For: ${escapeHtml(parent.name)}</div>` : ''}
       </div>
       ${goalChipFor(ev)}
     </div>
@@ -490,8 +491,8 @@ function openSeasonGoal(metricKey) {
     metric: { key: metricKey || 'sessions', sessionTypes: [] } });
 }
 
-function openMonthGoal() {
-  const month = goalMonthKey(), start = `${month}-01`;
+function openMonthGoal(month = goalMonthKey()) {
+  const start = `${month}-01`;
   openGoalEditor(null, { scope: 'month', month, kind: 'deadline', target: '', start, end: endOfMonth(start),
     metric: { key: 'sessions', sessionTypes: [] } });
 }
@@ -503,6 +504,10 @@ function openGoalEditor(existing, preset = null, past = false) {
   };
   const isSeason = g.scope === 'season', isMonth = g.scope === 'month';
   const season = isSeason ? seasonById(g.seasonId) : null;
+  /* Season goals a month goal can feed */
+  const parents = isMonth ? loadGoals().filter(x => x.scope === 'season' && !x.archived && x.start <= g.end && x.end >= g.start) : [];
+  let parent = (isMonth && g.name && goalParent(g)?.id) || '';
+  const checklistId = () => parents.find(x => x.id === parent && x.metric.key === 'checklist')?.id || g.metric.goal || null;
   const L = g.levels || {};
   const numField = (id, v) => `<input type="text" inputmode="decimal" autocomplete="off" id="${id}" class="input-field input-field-sm mono" value="${goalInputText(g.metric.key, v)}"`;
   g.metric.sessionTypes = g.metric.sessionTypes || [];
@@ -510,7 +515,7 @@ function openGoalEditor(existing, preset = null, past = false) {
   const types = new Set(g.metric.sessionTypes);
 
   const groups = {};
-  Object.entries(GOAL_METRICS).filter(([k]) => k !== 'linked' || g.metric.key === k).forEach(([k, m]) => (groups[m.group] = groups[m.group] || []).push([k, m]));
+  Object.entries(GOAL_METRICS).filter(([k]) => k !== 'linked' || g.metric.key === k || parents.some(x => x.metric.key === 'checklist')).forEach(([k, m]) => (groups[m.group] = groups[m.group] || []).push([k, m]));
   const metricOpts = Object.entries(groups).map(([grp, list]) => `
     <optgroup label="${grp}">${list.map(([k, m]) =>
       `<option value="${k}"${g.metric.key === k ? ' selected' : ''}>${m.label}</option>`).join('')}</optgroup>`).join('');
@@ -524,6 +529,9 @@ function openGoalEditor(existing, preset = null, past = false) {
       <div class="goal-field"${g.scope ? ' style="display:none;"' : ''}><span>Kind</span>
         <div class="pill-group">${Object.entries(GOAL_KINDS).map(([k, v]) =>
           `<button class="pill" data-g-kind="${k}">${v.label}</button>`).join('')}</div></div>
+      ${parents.length ? `<label class="goal-field"><span>For which season goal?</span>
+        <select id="g-parent" class="input-field"><option value="">${existing ? 'None' : 'Choose one'}</option>${parents.map(x =>
+          `<option value="${x.id}"${x.id === parent ? ' selected' : ''}>${escapeHtml(x.name)}</option>`).join('')}</select></label>` : ''}
       <label class="goal-field"><span>Tracks</span>
         <select id="g-metric" class="input-field">${metricOpts}</select></label>
       <div class="goal-field" id="g-types-wrap"><span>Session types (tick any)</span>
@@ -537,6 +545,8 @@ function openGoalEditor(existing, preset = null, past = false) {
           <button class="pill" data-g-dir="down">Down</button>
           <button class="pill" data-g-dir="up">Up</button>
         </div></div>
+      ${isMonth ? `<div class="level-inputs" id="g-link-wrap" style="grid-template-columns:1fr 1fr;">${[['met', 'Met'], ['booked', 'Booked as well']].map(([k, l]) =>
+        `<label class="goal-field"><span>${l}</span><input type="text" inputmode="numeric" autocomplete="off" id="g-link-${k}" class="input-field input-field-sm mono" value="${g.metric[k] ?? ''}" placeholder="0" style="width:100%;"></label>`).join('')}</div>` : ''}
       <label class="goal-field"><span id="g-target-label">Target</span>
         <div style="display:flex;align-items:center;gap:8px;">
           ${isSeason ? '' : `${numField('g-target', g.target)} style="width:110px;">`}
@@ -571,7 +581,8 @@ function openGoalEditor(existing, preset = null, past = false) {
       : m.mode === 'level' ? `Target average${kind === 'deadline' ? '' : ` per ${GOAL_KINDS[kind].unit}`}`
       : kind === 'deadline' ? 'Target' : `Target per ${GOAL_KINDS[kind].unit}`;
     $('#g-unit').textContent = m.unit;
-    if (!isSeason) $('#g-target').closest('.goal-field').style.display = key === 'done' ? 'none' : '';
+    if (!isSeason) $('#g-target').closest('.goal-field').style.display = key === 'done' || (isMonth && key === 'linked') ? 'none' : '';
+    if (isMonth) $('#g-link-wrap').style.display = key === 'linked' ? '' : 'none';
     c.querySelectorAll('[data-g-kind]').forEach(b => b.classList.toggle('selected', b.dataset.gKind === kind));
     c.querySelectorAll('[data-g-type]').forEach(b => b.classList.toggle('selected', types.has(b.dataset.gType)));
     c.querySelectorAll('[data-g-dir]').forEach(b => b.classList.toggle('selected', b.dataset.gDir === dir));
@@ -579,6 +590,17 @@ function openGoalEditor(existing, preset = null, past = false) {
   sync();
 
   $('#g-metric').addEventListener('change', sync);
+  $('#g-parent')?.addEventListener('change', e => {   /* track the same thing as the season goal */
+    parent = e.target.value;
+    const p = parents.find(x => x.id === parent);
+    if (p && !existing) {
+      $('#g-metric').value = p.metric.key === 'checklist' ? 'linked' : p.metric.key;
+      if (p.metric.direction) dir = p.metric.direction;
+      if (p.metric.sessionTypes) { types.clear(); p.metric.sessionTypes.forEach(t => types.add(t)); }
+      if (p.metric.hours) $('#g-hours').value = p.metric.hours;
+    }
+    sync();
+  });
   c.querySelectorAll('[data-g-kind]').forEach(b => b.addEventListener('click', () => { kind = b.dataset.gKind; sync(); }));
   c.querySelectorAll('[data-g-dir]').forEach(b => b.addEventListener('click', () => { dir = b.dataset.gDir; sync(); }));
   c.querySelectorAll('[data-g-type]').forEach(b => b.addEventListener('click', () => {
@@ -589,7 +611,11 @@ function openGoalEditor(existing, preset = null, past = false) {
   $('#g-save').addEventListener('click', () => {
     const key    = $('#g-metric').value;
     let   name   = $('#g-name').value.trim();
-    const target = key === 'done' && !isSeason ? 1 : parseGoalInput(key, $('#g-target').value);
+    const link = isMonth && key === 'linked' ? ['met', 'booked'].map(k => Number($(`#g-link-${k}`).value.trim() || 0)) : null;
+    const target = link ? link[0] + link[1] : key === 'done' && !isSeason ? 1 : parseGoalInput(key, $('#g-target').value);
+    if (parents.length && !existing && !parent) return showToast('Choose the season goal this is for.', 'error');
+    if (link && !checklistId()) return showToast('Choose the season goal with the checklist.', 'error');
+    if (link && (link.some(n => !Number.isInteger(n) || n < 0) || !target)) return showToast('Enter how many met, booked or both.', 'error');
     const start  = $('#g-start').value;
     const end    = $('#g-end').value;
     if (!name && key.startsWith('test:') && target > 0) {   /* e.g. "Bronco 4:50" */
@@ -604,7 +630,7 @@ function openGoalEditor(existing, preset = null, past = false) {
     if (kind === 'deadline' && !end) return showToast('Pick an end date.', 'error');
     if (kind === 'deadline' && end <= start) return showToast('End date must be after the start date.', 'error');
 
-    const metric = key === 'linked' ? { ...g.metric } : { key };
+    const metric = link ? { key, goal: checklistId(), met: link[0], booked: link[1] } : { key };
     delete metric.sessionTypes;
     if (key === 'sessions') metric.sessionTypes = [...types];
     if (key === 'nights')   metric.hours = parseFloat($('#g-hours').value) || 8;
@@ -624,6 +650,7 @@ function openGoalEditor(existing, preset = null, past = false) {
     const goal = { ...g, id: g.id || `goal-${Date.now().toString(36)}`, name, kind, metric, target, start };
     if (kind === 'deadline') goal.end = end; else delete goal.end;
     if (key !== 'manual') delete goal.manualLog;
+    if (parents.length) { if (parent) goal.parent = parent; else delete goal.parent; }
     if (isSeason) {
       goal.levels = levels;
       const when = $('#g-when').value.trim(), then = $('#g-then').value.trim();
@@ -635,7 +662,7 @@ function openGoalEditor(existing, preset = null, past = false) {
     const i = goals.findIndex(x => x.id === goal.id);
     if (i >= 0) goals[i] = goal; else goals.push(goal);
     saveGoals(goals);
-    closeModal(); showToast(existing ? 'Goal saved.' : 'Goal created.'); renderProgress();
+    closeModal(); showToast(existing ? 'Goal saved.' : 'Goal created.'); goalsChanged();
   });
 
   $('#g-delete')?.addEventListener('click', () => confirmDeleteGoal(g.id, g.name));
@@ -725,8 +752,14 @@ function openHabitEditor(existing) {
 function confirmDeleteGoal(id, name) {
   confirmAction(`Delete "${escapeHtml(name)}"? This cannot be undone.`, () => {
     saveGoals(loadGoals().filter(x => x.id !== id));
-    showToast('Goal deleted.'); renderProgress();
+    showToast('Goal deleted.'); goalsChanged();
   });
+}
+
+/* Goals can also be edited from the monthly review */
+function goalsChanged() {
+  renderProgress();
+  if (!document.getElementById('screen-monthreview').classList.contains('hidden')) renderMonthlyReview();
 }
 
 function updateGoal(id, fn) {

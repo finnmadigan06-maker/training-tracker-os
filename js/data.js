@@ -32,11 +32,12 @@ const ENTRY_TYPES = {
   EVENT:      'event',     /* Year page: see year.js */
   ALARM:      'alarm',     /* alarm not snoozed: see checkins.js */
   FIXTURE:    'fixture',   /* matches still to come: see matches.js */
+  MONTHREVIEW: 'monthreview', /* saved monthly reviews: see monthly.js */
 };
 
 /* Not part of the training log: these never count as a logged day or
    stretch the week history back */
-const SIDE_TYPES = new Set(['test', 'fund', 'income', 'networth', 'event', 'fixture', 'alarm']);
+const SIDE_TYPES = new Set(['test', 'fund', 'income', 'networth', 'event', 'fixture', 'alarm', 'monthreview']);
 
 let _db = null;
 

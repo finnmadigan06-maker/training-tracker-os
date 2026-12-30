@@ -109,6 +109,7 @@ Every page shows **current vs goal in big numbers**, plus a chart with a toggle 
     - The weekly side income total against the weekly target, plus the running total.
   - **Net worth:** a monthly snapshot with a manual balance per account, charted over time.
 - **Weekly review (Sunday):** pre-filled with the week's numbers, plus my review questions.
+- **Monthly review (from the 1st):** the month's numbers (hit rate per weekly target, weight, side income, sessions, habit, checklist, month goals), three questions, next month's 3 to 4 goals each tied to a season goal, a net worth snapshot, and any Bronco or bench 1RM tests. Kept by month in History > Review.
 
 ## 9. Features that drive decisions
 1. **On-pace line:** projects weight and Bronco to the target date at the current rate.

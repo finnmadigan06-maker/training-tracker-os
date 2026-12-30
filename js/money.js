@@ -211,10 +211,11 @@ function confirmDeleteMoney(r) {
 }
 
 /* One snapshot a month. New ones start from the last snapshot's numbers */
-async function openWorthModal(existing = null, addAsset = false) {
+/* forDate: the day a new snapshot is for (the monthly review uses the month's last day) */
+async function openWorthModal(existing = null, addAsset = false, forDate = todayStr()) {
   const snaps = (await getEntriesByType('networth')).sort((a, b) => a.date < b.date ? -1 : 1);
   const funds = await getEntriesByType('fund');
-  existing = existing || snaps.find(s => s.date.slice(0, 7) === todayStr().slice(0, 7)) || null;
+  existing = existing || snaps.find(s => s.date.slice(0, 7) === forDate.slice(0, 7)) || null;
   const base = existing || snaps[snaps.length - 1] || {};
   const c = document.createElement('div');
   c.innerHTML = `<div class="goal-form">
@@ -223,7 +224,7 @@ async function openWorthModal(existing = null, addAsset = false) {
     <div class="goal-field"><span>Assets (anything you own worth counting)</span>
       <div id="mo-assets"></div>
       <button class="btn btn-secondary btn-sm" id="mo-asset-add" style="align-self:flex-start;">+ Add asset</button></div>
-    ${moneyDate(existing?.date)}
+    ${moneyDate(existing?.date || forDate)}
     <div class="goal-note goal-warn hidden" id="mo-warn"></div>
     <button class="btn btn-primary btn-full" id="mo-save">Save snapshot</button>
     ${existing ? '<button class="btn btn-ghost btn-full" id="mo-delete" style="color:var(--red);">Delete snapshot</button>' : ''}</div>`;
