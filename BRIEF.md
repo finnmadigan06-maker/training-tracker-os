@@ -59,11 +59,11 @@ Top to bottom:
 1. **Never-miss-twice flag** (only shows when triggered): "Yesterday slipped. Today is a normal reset day: train, meal prep only, lights out on time."
 2. **Today:** the planned session; last night's sleep and the recovery light; live progress for steps, calories and protein against today's targets; a sauna or ice bath tick.
 3. **This week: 5 KPI bars**
-   - Sessions: x / 7
-   - 5:30 wakes: x / 5 (weekdays)
-   - Emergency fund: €x / €250
-   - Weight: this week's average vs last week's (target: down 0.25 to 0.5 kg)
-   - Fatigued shooting score (from Saturday's test)
+   - Alarm not snoozed: x / 5 (a yes / no tap, Mon to Fri)
+   - Calories on plan: days within ±150 of that day's planned target, target 6 / 7
+   - Steps: weekly average vs 10,000
+   - Side income: €x / €200, green at €200 or with at least 1 paid job logged that week
+   - Planned sessions: completed / planned, target 100% (abs, wall ball and mobility not counted)
 4. **This month: one strip:** Bronco, bench/squat top sets and money total, each as current vs target.
 5. **Countdown:** the next goal, its date and the days left.
 6. **Quick-log row:** morning weight, Monster can (one tap, timestamped; before/after 2pm is worked out from the time), session type + RPE, drinks or takeaway (planned / unplanned), and **tonight's calories + protein** (two number fields, typed from MyFitnessPal before bed until the sync arrives in v3).
@@ -85,7 +85,7 @@ The flag clears after one clean day.
 |---|---|
 | Calories | 2,400 a day (hard days about 2,630, light days about 2,150) |
 | Protein | 160 g |
-| Steps | 12,000 a day |
+| Steps | 10,000 a day |
 | Wake | 5:30 weekdays |
 | Monsters | 14 or fewer a week |
 | Emergency fund | €250 a week, building to €6,000 |

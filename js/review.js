@@ -224,7 +224,7 @@ function buildMonthGoals(cur, all) {
     if (g.kind === 'habit') {
       const from = maxDate(g.start, mFirst), to = minDate(minDate(g.end, mLast), today);
       if (from > to) return;
-      const n = (g.days || []).filter(d => d >= from && d <= to).length;
+      const n = [...habitDone(g)].filter(d => d >= from && d <= to).length;
       rows.push(`<div class="mgoal"><span class="mgoal-name">${name}</span></div>
         <div class="mgoal-sub">90-day habit: done ${n} of ${daysDiff(from, to) + 1} days</div>`);
       return;

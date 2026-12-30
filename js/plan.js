@@ -14,9 +14,11 @@
      a hard session logged that day, or your override.
 
    Stored in the week record (synced): weeks[monday].plan =
-     { days: { 'YYYY-MM-DD': { s: [type...], rest?: {kind, note}, type?: 'hard'|'light',
+     { days: { 'YYYY-MM-DD': { s: [session...], out?: true, rest?: {kind, note}, type?: 'hard'|'light',
                                t?: { calories?, protein?, steps? } } },
        confirmed: ISO time | 'auto' }
+   A session is its type, or { k: type, at?: 'am'|'pm', n?: note }.
+   out: a planned night out (see the night habit in checkins.js).
    t holds only the targets you changed for that day. The rest follow
    Settings, so moving a session still moves its hard-day calories.
    ============================================================ */
@@ -44,7 +46,30 @@ const PLAN_TYPES = {
   padelHeavy:       { label: 'Padel (heavy)',     hard: true,  counts: true,  match: _subIs('padel') },
   golf:             { label: 'Golf',              hard: false, counts: true,  match: _subIs('golf') },
   wallBall:         { label: 'Wall ball',         hard: false, counts: false, match: _subIs('wallBall') },
+  mobility:         { label: 'Mobility',          hard: false, counts: false, match: e => e.type === 'recovery' && e.stretchMin > 0 },
+  aerobic:          { label: 'Easy aerobic',      hard: false, counts: true,  match: _subIs('gymCardio', 'run') },
+  clubOrCond:       { label: 'Club training / conditioning', hard: true, counts: true, match: _subIs('footballTraining', 'hurlingTraining', 'conditioning') },
 };
+
+/* A planned session: its type on its own, or with a time of day and a note */
+const PLAN_SLOTS = { am: 'AM', pm: 'PM' };
+const itemKey = x => typeof x === 'string' ? x : x.k;
+const itemLabel = x => PLAN_TYPES[itemKey(x)]?.label || itemKey(x);
+const makeItem = (k, at, n) => at || n ? { k, ...(at ? { at } : {}), ...(n ? { n } : {}) } : k;
+const itemText = x => `${PLAN_SLOTS[x.at] ? `${PLAN_SLOTS[x.at]} ` : ''}${itemLabel(x)}${x.n ? ` (${x.n})` : ''}`;
+
+/* The day's sessions, morning first, each part of the day named once */
+function planItemsHtml(items) {
+  const rank = i => i.at === 'am' ? 0 : i.at === 'pm' ? 1 : 2;
+  const list = [...items].sort((a, b) => rank(a) - rank(b) || a.idx - b.idx);
+  return [0, 1, 2].map(r => list.filter(i => rank(i) === r)).filter(g => g.length).map(g => {
+    const html = g.map(planItemHtml).join('');
+    return g[0].at ? `<span class="plan-group"><span class="plan-slot">${PLAN_SLOTS[g[0].at]}</span><span class="plan-group-items">${html}</span></span>` : html;
+  }).join('');
+}
+function planItemHtml(i) {
+  return `<span class="plan-item st-${i.status}${i.counts ? '' : ' plan-extra'}">${PLAN_ICON[i.status]}${i.label}${i.note ? ` <i class="plan-note">${escapeHtml(i.note)}</i>` : ''}</span>`;
+}
 
 const REST_KINDS = { injury: 'Injury', illness: 'Illness' };
 
@@ -119,12 +144,12 @@ function planDay(plan, date, dayEntries, today = todayStr()) {
   const d = planDayRec(plan, date);
   const training = dayEntries.filter(e => e.type === 'training');
   const used = new Set();
-  const items = d.s.map((key, idx) => {
-    const t = PLAN_TYPES[key] || { label: key, hard: false, counts: false, match: () => false };
-    const e = training.find(x => !used.has(x.id) && t.match(x));
+  const items = d.s.map((x, idx) => {
+    const key = itemKey(x), t = PLAN_TYPES[key] || { label: key, hard: false, counts: false, match: () => false };
+    const e = dayEntries.find(y => (y.type === 'training' || y.type === 'recovery') && !used.has(y.id) && t.match(y));
     if (e) used.add(e.id);
     const status = e ? 'done' : d.rest ? 'excused' : date < today ? 'missed' : 'todo';
-    return { key, idx, label: t.label, hard: t.hard, counts: t.counts, status };
+    return { key, idx, at: x.at || null, note: x.n || '', label: t.label, hard: t.hard, counts: t.counts, status };
   });
   const auto = !d.rest && items.some(i => i.hard) ? 'hard'
     : training.some(entryIsHard) ? 'hard' : 'light';
@@ -198,14 +223,14 @@ async function buildPlanCard() {
     const pd = planDay(plan, date, entries.filter(e => e.date === date), today);
     const d = strToDate(date);
     const sessions = pd.items.length
-      ? pd.items.map(i => `<span class="plan-item st-${i.status}${i.counts ? '' : ' plan-extra'}">${PLAN_ICON[i.status]}${i.label}</span>`).join('')
+      ? planItemsHtml(pd.items)
       : '<span class="plan-item plan-rest">Rest</span>';
     const extra = pd.unplanned.length ? `<span class="plan-item plan-unplanned">+ ${pd.unplanned.length} unplanned</span>` : '';
     const rest = pd.rest ? `<div class="plan-restnote">Rest: ${REST_KINDS[pd.rest.kind] || 'Rest'}${pd.rest.note ? `, ${escapeHtml(pd.rest.note)}` : ''}</div>` : '';
     return `
       <button class="plan-row${date === today ? ' is-today' : ''}${date < today ? ' is-past' : ''}" data-plan-date="${date}">
         <span class="plan-day"><b>${DAY_SHORT[d.getDay()]}</b><span>${d.getDate()}</span></span>
-        <span class="plan-items">${sessions}${extra}${rest}</span>
+        <span class="plan-items">${sessions}${extra}${planDayRec(plan, date).out ? '<span class="plan-item">🌙 Night out</span>' : ''}${rest}</span>
         <span class="plan-type type-${pd.dayType}" title="${pd.dayType} day">${pd.dayType === 'hard' ? 'H' : 'L'}</span>
       </button>`;
   }).join('');
@@ -257,8 +282,8 @@ async function openPlanDaySheet(date, rerender) {
 
   const itemHtml = i => `
     <div class="pd-item">
-      <div class="pd-item-head">${PLAN_ICON[i.status]}<b>${i.label}</b>
-        <span class="pd-status">${{ done: 'Done', missed: 'Missed', todo: 'To do', excused: 'Excused' }[i.status]}${i.counts ? '' : ', not counted'}</span></div>
+      <div class="pd-item-head">${PLAN_ICON[i.status]}<b>${i.at ? `${PLAN_SLOTS[i.at]} ` : ''}${i.label}</b>
+        <span class="pd-status">${{ done: 'Done', missed: 'Missed', todo: 'To do', excused: 'Excused' }[i.status]}${i.counts ? '' : ', not counted'}</span></div>${i.note ? `<div class="text-secondary" style="font-size:12px;">${escapeHtml(i.note)}</div>` : ''}
       ${future && i.status === 'todo' && moveDays.length ? `
         <div class="pd-move"><span class="form-sublabel">Move to</span>
           <div class="pill-group">${moveDays.map(x => `<button class="pill" data-move="${i.idx}" data-to="${x}">${fmtDate(x).split(' ').slice(0, 2).join(' ')}</button>`).join('')}</div>
@@ -273,6 +298,8 @@ async function openPlanDaySheet(date, rerender) {
     ${future ? `
       <div class="section-label" style="margin-top:12px;">Add a session</div>
       <div class="pill-group">${Object.entries(PLAN_TYPES).map(([k, t]) => `<button class="pill" data-add="${k}">${t.label}</button>`).join('')}</div>` : ''}
+
+    ${future ? `<button class="btn btn-secondary btn-full mt-12" id="pd-out">${planDayRec(plan, date).out ? '🌙 Planned night out. Tap to remove' : '🌙 Mark a planned night out'}</button>` : ''}
 
     <div class="section-label" style="margin-top:14px;">Calorie day</div>
     <div class="pill-group">
@@ -317,6 +344,10 @@ async function openPlanDaySheet(date, rerender) {
   c.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => update(p => {
     dayOf(p, date).s.push(b.dataset.add);
   }, `${PLAN_TYPES[b.dataset.add].label} added.`)));
+  c.querySelector('#pd-out')?.addEventListener('click', () => update(p => {
+    const day = dayOf(p, date);
+    if (day.out) delete day.out; else day.out = true;
+  }));
   c.querySelectorAll('[data-type]').forEach(b => b.addEventListener('click', () => update(p => {
     const day = dayOf(p, date);
     if (b.dataset.type) day.type = b.dataset.type; else delete day.type;
@@ -341,25 +372,52 @@ async function openPlanDaySheet(date, rerender) {
    Week editor (used for the default week in Settings)
    days: [{ id, label, s: [] }]; onChange(days) after every edit
    ---------------------------------------------------------- */
-function weekEditorHtml(days) {
+/* Tap a session for its time of day and note. Shared with the planning grid */
+function weChipHtml(x, id, i, locked) {
+  const text = `${x.at ? `<b class="we-slot">${PLAN_SLOTS[x.at]}</b> ` : ''}${itemLabel(x)}${x.n ? ' ✎' : ''}`;
+  return `<span class="we-chip">${locked ? text : `<button class="we-name" data-we-edit="${id}" data-i="${i}">${text}</button><button class="we-x" data-we-del="${id}" data-i="${i}" aria-label="Remove ${itemLabel(x)}">×</button>`}</span>`;
+}
+function weItemEditHtml(days, open) {
+  const x = open && days.find(d => d.id === open.id)?.s[open.i];
+  if (!x) return '';
+  return `<div class="we-edit"><b>${itemLabel(x)}</b><div class="pill-group">${[['', 'Any time'], ['am', 'AM'], ['pm', 'PM']].map(([v, l]) =>
+    `<button class="pill${(x.at || '') === v ? ' selected' : ''}" data-we-at="${v}">${l}</button>`).join('')}</div>
+    <input type="text" class="input-field" data-we-note maxlength="80" value="${escapeHtml(x.n || '')}" placeholder="Note, e.g. with a friend, 7pm" aria-label="Note"></div>`;
+}
+/* open: { cur } remembers which session is being edited between redraws */
+function bindWeItems(root, days, open, draw) {
+  const day = id => days.find(d => d.id === id);
+  root.querySelectorAll('[data-we-edit]').forEach(b => b.addEventListener('click', () => {
+    const { weEdit: id, i } = b.dataset;
+    open.cur = open.cur && open.cur.id === id && open.cur.i === +i ? null : { id, i: +i };
+    draw();
+  }));
+  const set = patch => { const l = day(open.cur.id).s, x = l[open.cur.i], v = { at: x.at, n: x.n, ...patch }; l[open.cur.i] = makeItem(itemKey(x), v.at, v.n); draw(); };
+  root.querySelectorAll('[data-we-at]').forEach(b => b.addEventListener('click', () => set({ n: root.querySelector('[data-we-note]').value.trim(), at: b.dataset.weAt || undefined })));
+  root.querySelector('[data-we-note]')?.addEventListener('change', e => set({ n: e.target.value.trim() }));
+}
+
+function weekEditorHtml(days, open) {
   return days.map(d => `
     <div class="we-row" data-we="${d.id}">
       <div class="we-head">
         <span class="we-day">${d.label}</span>
-        <span class="we-items">${d.s.length ? d.s.map((k, i) =>
-          `<span class="we-chip">${PLAN_TYPES[k]?.label || k}<button class="we-x" data-we-del="${d.id}" data-i="${i}" aria-label="Remove">×</button></span>`).join('')
+        <span class="we-items">${d.s.length ? d.s.map((x, i) => weChipHtml(x, d.id, i)).join('')
           : '<span class="text-secondary" style="font-size:13px;">Rest</span>'}</span>
         <button class="btn btn-ghost btn-sm we-add" data-we-open="${d.id}">+ Add</button>
       </div>
       <div class="pill-group we-picker hidden" data-we-picker="${d.id}">
         ${Object.entries(PLAN_TYPES).map(([k, t]) => `<button class="pill" data-we-add="${d.id}" data-k="${k}">${t.label}</button>`).join('')}
       </div>
+      ${open?.id === d.id ? weItemEditHtml(days, open) : ''}
     </div>`).join('');
 }
 
 function bindWeekEditor(root, days, onChange) {
+  const open = { cur: null };
   const draw = () => {
-    root.innerHTML = weekEditorHtml(days);
+    root.innerHTML = weekEditorHtml(days, open.cur);
+    bindWeItems(root, days, open, () => { onChange(days); draw(); });
     root.querySelectorAll('[data-we-open]').forEach(b => b.addEventListener('click', () =>
       root.querySelector(`[data-we-picker="${b.dataset.weOpen}"]`).classList.toggle('hidden')));
     root.querySelectorAll('[data-we-add]').forEach(b => b.addEventListener('click', () => {
@@ -368,7 +426,7 @@ function bindWeekEditor(root, days, onChange) {
     }));
     root.querySelectorAll('[data-we-del]').forEach(b => b.addEventListener('click', () => {
       days.find(d => d.id === b.dataset.weDel).s.splice(+b.dataset.i, 1);
-      onChange(days); draw();
+      open.cur = null; onChange(days); draw();
     }));
   };
   draw();
@@ -381,32 +439,36 @@ function bindWeekEditor(root, days, onChange) {
    ---------------------------------------------------------- */
 const gridDayType = d => planDay({ days: { [d.id]: d } }, d.id, []).dayType;
 
-function planGridHtml(days, today) {
+function planGridHtml(days, today, open) {
   return `
     <div class="pg-row pg-head"><span></span><span>Sessions</span>${DAY_TARGETS.map(f => `<span>${f.head}</span>`).join('')}</div>
     ${days.map(d => {
       const type = gridDayType(d), t = dayTargets({ days: { [d.id]: d } }, d.id, type), locked = d.id < today, dt = strToDate(d.id);
       return `<div class="pg-row${locked ? ' pg-locked' : ''}" data-pg="${d.id}">
         <span class="pg-day"><b>${DAY_SHORT[dt.getDay()]}</b><i>${dt.getDate()}</i></span>
-        <span class="pg-s">${d.s.map((k, i) => `<span class="we-chip">${PLAN_TYPES[k]?.label || k}${locked ? '' :
-          `<button class="we-x" data-we-del="${d.id}" data-i="${i}" aria-label="Remove ${PLAN_TYPES[k]?.label || k}">×</button>`}</span>`).join('')
-          || '<span class="pg-rest">Rest</span>'}${locked ? '' : `<button class="pg-add" data-we-open="${d.id}" aria-label="Add a session">+</button>`}</span>
+        <span class="pg-s">${d.s.map((x, i) => weChipHtml(x, d.id, i, locked)).join('')
+          || '<span class="pg-rest">Rest</span>'}${locked ? '' : `<button class="pg-add" data-we-open="${d.id}" aria-label="Add a session">+</button>`}
+          <button class="pg-out${d.out ? ' on' : ''}" data-we-out="${d.id}" aria-pressed="${!!d.out}" aria-label="Planned night out"${locked ? ' disabled' : ''}>🌙</button></span>
         ${DAY_TARGETS.map(f => `<input type="text" inputmode="numeric" autocomplete="off" class="input-field mono pg-in${d.t?.[f.key] !== undefined ? ' pg-own' : ''}"
           data-pg-t="${f.key}" value="${t[f.key]}" aria-label="${DAY_FULL[dt.getDay()]} ${f.label}"${locked ? ' disabled' : ''}>`).join('')}
         <div class="pill-group we-picker hidden" data-we-picker="${d.id}">
           ${locked ? '' : Object.entries(PLAN_TYPES).map(([k, p]) => `<button class="pill" data-we-add="${d.id}" data-k="${k}">${p.label}</button>`).join('')}</div>
+        ${open?.id === d.id && !locked ? weItemEditHtml(days, open) : ''}
       </div>`;
     }).join('')}`;
 }
 
 function bindPlanGrid(root, days, onChange) {
   const today = todayStr(), day = id => days.find(d => d.id === id);
+  const open = { cur: null };
   const draw = () => {
-    root.innerHTML = planGridHtml(days, today);
+    root.innerHTML = planGridHtml(days, today, open.cur);
+    bindWeItems(root, days, open, draw);
     const on = (sel, ev, fn) => root.querySelectorAll(sel).forEach(el => el.addEventListener(ev, () => fn(el)));
     on('[data-we-open]', 'click', b => root.querySelector(`[data-we-picker="${b.dataset.weOpen}"]`).classList.toggle('hidden'));
     on('[data-we-add]', 'click', b => { day(b.dataset.weAdd).s.push(b.dataset.k); draw(); });
-    on('[data-we-del]', 'click', b => { day(b.dataset.weDel).s.splice(+b.dataset.i, 1); draw(); });
+    on('[data-we-del]', 'click', b => { day(b.dataset.weDel).s.splice(+b.dataset.i, 1); open.cur = null; draw(); });
+    on('[data-we-out]', 'click', b => { const d = day(b.dataset.weOut); if (d.out) delete d.out; else d.out = true; draw(); });
     /* Only the box itself changes, so moving to the next one keeps the keyboard up */
     on('[data-pg-t]', 'change', inp => {
       const d = day(inp.closest('[data-pg]').dataset.pg), key = inp.dataset.pgT, type = gridDayType(d);
@@ -433,7 +495,7 @@ function mountWeekPlanner(c, monday, { onConfirmed, showConfirm = true } = {}) {
   c.innerHTML = `
     <p class="text-secondary" style="font-size:13px;margin-bottom:10px;">
       ${isNow ? 'This week. Days gone by are locked.' : existing?.confirmed ? 'Confirmed. You can still change it.' : 'Filled in from your default week. Tweak it, then confirm.'}
-      Targets come from Settings (calories follow hard and light days). A number you change shows in blue. Clear it to go back.</p>
+      Targets come from Settings (calories follow hard and light days). A number you change shows in blue. Clear it to go back. Tap a session for AM / PM and a note, and 🌙 for a planned night out.</p>
     <div class="wp-editor pg"></div>
     <div style="font-size:13px;margin-top:10px;" class="wp-count"></div>
     <div class="btn-group mt-12">
@@ -443,8 +505,8 @@ function mountWeekPlanner(c, monday, { onConfirmed, showConfirm = true } = {}) {
     ${showConfirm ? `<button class="btn btn-primary btn-full mt-8 wp-confirm">${isNow ? 'Save this week' : 'Confirm plan'}</button>` : ''}`;
 
   const showCount = () => {
-    const n = days.reduce((a, d) => a + d.s.filter(k => PLAN_TYPES[k]?.counts).length, 0);
-    c.querySelector('.wp-count').innerHTML = `<b class="mono">${n}</b> session${n === 1 ? ' counts' : 's count'} towards the week (abs and wall ball not included).`;
+    const n = days.reduce((a, d) => a + d.s.filter(x => PLAN_TYPES[itemKey(x)]?.counts).length, 0);
+    c.querySelector('.wp-count').innerHTML = `<b class="mono">${n}</b> session${n === 1 ? ' counts' : 's count'} towards the week (abs, wall ball and mobility not included).`;
   };
   const draw = () => bindPlanGrid(c.querySelector('.wp-editor'), days, showCount);
   draw();

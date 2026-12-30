@@ -195,7 +195,7 @@ function habitStripHtml(q, entries) {
   const to = endOfMonth(`${_year}-${String(q * 3 + 3).padStart(2, '0')}-01`), today = todayStr();
   const overlap = (g, a, b) => Math.max(0, daysDiff(maxDate(g.start, a), minDate(g.end, b)) + 1);
   const habits = loadGoals().filter(g => g.kind === 'habit' && overlap(g, from, to));
-  const done = new Set(habits.flatMap(g => g.days || []));
+  const done = new Set(habits.flatMap(g => [...habitDone(g)]));
   /* 90 days rarely line up with the quarter: the text is about the habit that
      spends most of its days here, not one spilling over from next door */
   const main = habits.filter(g => overlap(g, from, to) * 2 >= HABIT_DAYS).sort((a, b) => a.start < b.start ? 1 : -1)[0];
@@ -221,7 +221,7 @@ function selectYearDay(date) {
   const d = strToDate(date), today = todayStr(), away = daysDiff(today, date), season = seasonOn(date);
   const when = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : away === -1 ? 'Yesterday' : away > 0 ? `In ${away} days` : `${-away} days ago`;
   const items = _yearItems.filter(i => covers(i, date));
-  const habits = loadGoals().filter(g => g.kind === 'habit' && (g.days || []).includes(date));
+  const habits = loadGoals().filter(g => g.kind === 'habit' && habitDone(g).has(date));
   box.innerHTML = `<div class="card year-card">
     <button class="icon-btn year-close" aria-label="Close">✕</button>
     <div class="yc-date">${DAY_FULL[d.getDay()]} ${d.getDate()} ${MONTH_FULL[d.getMonth()]}</div>

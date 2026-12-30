@@ -2,8 +2,8 @@
    HOME  --  one phone screen, no scrolling (Life OS brief section 5)
      1. Never-miss-twice flag (only when yesterday slipped)
      2. Today: planned session, steps / calories / protein against that
-        day's plan, Monsters today, daily habit
-     3. This week: 5 KPI bars
+        day's plan, Monsters today, alarm and habit check-ins
+     3. This week: alarm, calories on plan, steps, side income, sessions
      4. Strip: Bronco, bench 1RM, squat, emergency fund
      5. Countdown to the next goal
      6. Quick-log row
@@ -133,20 +133,17 @@ async function renderHome() {
           night.hrv ? `HRV ${Math.round(night.hrv)}` : '',
         ].filter(Boolean).join(' · ')}</div>` : '';
     const sessions = pd.items.length
-      ? pd.items.map(i => `<span class="plan-item st-${i.status}">${PLAN_ICON[i.status]}${i.label}</span>`).join('')
+      ? planItemsHtml(pd.items)
       : `<span class="plan-item plan-rest">${plan ? 'Rest day' : 'No plan yet'}</span>`;
 
     /* This week */
     const prog = plan ? planProgress(plan, monday, week, today) : { planned: 0, done: 0, missed: [] };
-    const weekdays = weekDays(monday).slice(0, 5);
-    const wakes = weekdays.filter(d => { const s = week.find(e => e.type === 'sleep' && e.date === d); return s?.wakeTime && wakeOk(s.wakeTime); }).length;
-    const wakeMissed = weekdays.filter(d => d <= today).length - wakes;
-    const rec7 = getWeekRec(monday);
+    const alarms = weekDays(monday).slice(0, 5).map(d => alarmOn(week, d));
+    const alarmYes = alarms.filter(v => v === true).length;
+    const cal = caloriesOnPlan(plan, monday, week, today);
+    const stepAvg = weekStepsAvg(week, monday, today);
     const side = moneySum('income', all, monday, weekSundayStr(monday)), sideT = t.sideIncomeWeekly;
-    const wNow = avgKg(week), wPrev = avgKg(all.filter(e => e.date < monday));
-    const dW = wNow !== null && wPrev !== null ? Math.round((wNow - wPrev) * 100) / 100 : null;
-    const wTone = dW === null ? 'none' : (dW <= -0.25 && dW >= -0.5) ? 'good' : dW < -0.5 ? 'warn' : dW <= 0 ? 'warn' : 'bad';
-    const sh = { max: CONFIG.weeklyChecks.shooting.max, target: metricTarget('shooting').value || 0 };
+    const jobs = paidJobs(all, monday, weekSundayStr(monday)), sideOk = sideT > 0 && sideIncomeOk(all, monday, weekSundayStr(monday));
 
     /* This month */
     const monthKey = today.slice(0, 7);
@@ -172,7 +169,7 @@ async function renderHome() {
       ${reviewWeek ? `
         <button class="card rv-prompt" data-open-review="${reviewWeek}">
           <span class="rv-prompt-ico">📝</span>
-          <span><b>Sunday review</b><br><span class="text-secondary">Week of ${fmtDate(reviewWeek)}: 3 one-liners + plan next week</span></span>
+          <span><b>Sunday review</b><br><span class="text-secondary">3 one-liners + plan next week</span></span>
           <span class="rv-prompt-go">›</span>
         </button>` : ''}
       ${rule ? `<div class="rv-rule">📌 <b>This week's rule:</b> ${escapeHtml(rule)}</div>` : ''}
@@ -191,22 +188,22 @@ async function renderHome() {
           ${miniBar('Protein', nut ? nut.protein : null, dayT.protein, 'g')}
         </div>
         <div class="tick-row">
-          <button class="tick tick-cans${lateCan ? ' late' : ''}" data-cans>🥤 <b class="mono">${cans.length}</b> Monster${cans.length === 1 ? '' : 's'} today${lateCan ? '<span class="cans-late">⚠ after 2pm</span>' : ''}</button>
-          ${habitOn ? `<button class="tick tick-habit${habitOn.current.days.has(today) ? ' on' : ''}" data-tick="habit"><span>${habitOn.current.days.has(today) ? '✓' : '+'} ${escapeHtml(habit.name)}</span>${habitOn.streak ? `<b class="mono">${habitOn.streak}</b>` : ''}</button>` : ''}
+          <button class="tick tick-cans${lateCan ? ' late' : ''}" data-cans>🥤 <b class="mono">${cans.length}</b> Monster${cans.length === 1 ? '' : 's'}${lateCan ? '<span class="cans-late">⚠ after 2pm</span>' : ''}</button>
+          ${alarmTickHtml(week, today)}
+          ${habitOn && !habit.deadline ? `<button class="tick tick-habit${habitOn.current.days.has(today) ? ' on' : ''}" data-tick="habit"><span>${habitOn.current.days.has(today) ? '✓' : '+'} ${escapeHtml(habit.name)}</span>${habitOn.streak ? `<b class="mono">${habitOn.streak}</b>` : ''}</button>` : ''}
         </div>
+        ${habitOn && habit.deadline ? habitNightHtml(habit, today, habitOn.streak) : ''}
       </div>
 
       <div class="card home-card">
         <div class="home-title">This week</div>
         <div class="kpis">
-          ${kpiRow({ go: 'training', label: 'Sessions', value: plan ? `${prog.done} / ${prog.planned}` : 'no plan',
+          ${kpiRow({ go: 'alarm', label: 'Alarm not snoozed', value: `${alarmYes} / 5`, frac: alarmYes / 5, tone: alarms.includes(false) ? 'warn' : alarmYes ? 'good' : 'none' })}
+          ${kpiRow({ label: `Calories on plan (${CAL_DAYS}+)`, value: `${cal.hit} / 7`, frac: cal.hit / CAL_DAYS, tone: cal.hit >= CAL_DAYS ? 'good' : cal.missed > 7 - CAL_DAYS ? 'bad' : cal.missed ? 'warn' : cal.hit ? 'good' : 'none' })}
+          ${kpiRow({ label: 'Steps average', value: `${stepAvg === null ? '--' : fmtInt(stepAvg)} / ${fmtInt(t.steps)}`, frac: (stepAvg || 0) / t.steps, tone: stepAvg === null ? 'none' : stepAvg >= t.steps ? 'good' : 'warn' })}
+          ${kpiRow({ go: 'money', label: `Side income${jobs ? ` · ${jobs} job${jobs === 1 ? '' : 's'}` : ''}`, value: `${eur(side)}${sideT > 0 ? ` / €${fmtInt(sideT)}` : ''}`, frac: sideOk ? 1 : sideT > 0 ? side / sideT : 0, tone: sideOk ? 'good' : side > 0 ? 'warn' : 'none' })}
+          ${kpiRow({ go: 'training', label: 'Planned sessions', value: plan ? `${prog.done} / ${prog.planned}` : 'no plan',
             frac: prog.planned ? prog.done / prog.planned : 0, tone: prog.missed.length ? 'bad' : prog.done ? 'good' : 'none' })}
-          ${kpiRow({ label: `${t.wake} wakes`, value: `${wakes} / 5`, frac: wakes / 5, tone: wakeMissed > 0 ? 'warn' : wakes ? 'good' : 'none' })}
-          ${kpiRow({ go: 'money', label: 'Side income', value: `${eur(side)}${sideT > 0 ? ` / €${fmtInt(sideT)}` : ''}`, frac: sideT > 0 ? side / sideT : 0, tone: side > 0 ? (side >= sideT ? 'good' : 'warn') : 'none' })}
-          ${kpiRow({ go: 'body', label: 'Weight', value: wNow === null ? '--' : `${wNow.toFixed(1)}${dW !== null ? ` (${dW > 0 ? '+' : ''}${dW.toFixed(2)})` : ''}`,
-            frac: dW === null ? 0 : wTone === 'good' ? 1 : 0.5, tone: wTone })}
-          ${kpiRow({ label: 'Fatigued shooting', value: typeof rec7.shooting === 'number' ? `${rec7.shooting} / ${sh.max}` : `-- / ${sh.max}`,
-            frac: (rec7.shooting || 0) / sh.max, tone: typeof rec7.shooting !== 'number' ? 'none' : sh.target > 0 ? (rec7.shooting >= sh.target ? 'good' : 'warn') : 'good' })}
         </div>
       </div>
 
@@ -250,11 +247,13 @@ function attachHomeHandlers(body) {
 
   body.querySelectorAll('[data-go]').forEach(el => el.addEventListener('click', e => {
     e.stopPropagation();   /* Money sits inside the Metrics strip */
+    if (el.dataset.go === 'alarm') return openAlarmSheet();
     if (el.dataset.go === 'metrics') { _progView = 'metrics'; return showScreen('progress'); }
     showScreen(el.dataset.go);
   }));
 
   body.querySelector('[data-tick=habit]')?.addEventListener('click', () => { toggleHabitDay(activeHabit(today).id, today); renderHome(); });
+  attachCheckins(body, activeHabit(today), renderHome);
   body.querySelector('[data-cans]').addEventListener('click', () => { _progView = 'monsters'; showScreen('progress'); });
   body.querySelector('[data-open-review]')?.addEventListener('click', e => openSundayReview(e.currentTarget.dataset.openReview));
   body.querySelector('[data-countdown]')?.addEventListener('click', () => openYear());
@@ -300,22 +299,44 @@ function quickMonster() {
 /* Today's planned sessions first, then everything else */
 function quickSession() {
   const today = todayStr();
-  const planned = planDayRec(getPlan(weekStartStr(today)), today).s;
+  const planned = [...new Set(planDayRec(getPlan(weekStartStr(today)), today).s.map(itemKey))];
+  /* Planned sessions that can be done in more than one way */
+  const either = { clubOrCond: ['footballTraining', 'hurlingTraining', 'conditioning'], aerobic: ['cardioEasy', 'run'] };
   const open = key => {
     closeModal();
+    if (either[key]) {
+      const p = document.createElement('div');
+      p.innerHTML = `<div class="pill-group">${either[key].map(k => btn(k)).join('')}</div>`;
+      openModal({ title: PLAN_TYPES[key].label, content: p });
+      return p.querySelectorAll('[data-qs]').forEach(b => b.addEventListener('click', () => open(b.dataset.qs)));
+    }
+    if (key === 'mobility') return quickMobility();
     if (['fullBody', 'accessory', 'abs'].includes(key)) return openGymModal(key);
     if (key === 'cardioEasy' || key === 'cardioHard') return openActivityModal('gymCardio');
     if (key === 'padelLight' || key === 'padelHeavy') return openActivityModal('padel');
     openActivityModal(key);
   };
   const btn = (k, star) => `<button class="pill" data-qs="${k}">${star ? '★ ' : ''}${PLAN_TYPES[k].label}</button>`;
-  const others = Object.keys(PLAN_TYPES).filter(k => !planned.includes(k));
+  const others = Object.keys(PLAN_TYPES).filter(k => !planned.includes(k) && !either[k]);
   const c = document.createElement('div');
   c.innerHTML = `
     ${planned.length ? `<div class="section-label">Planned today</div><div class="pill-group" style="margin-bottom:12px;">${planned.map(k => btn(k, true)).join('')}</div>` : ''}
     <div class="section-label">Other</div><div class="pill-group">${others.map(k => btn(k)).join('')}</div>`;
   openModal({ title: 'Log a session', content: c });
   c.querySelectorAll('[data-qs]').forEach(b => b.addEventListener('click', () => open(b.dataset.qs)));
+}
+
+/* Adds to today's stretch minutes on the Log tab */
+function quickMobility() {
+  quickNumberModal({ title: 'Mobility', fields: [{ id: 'min', label: 'Minutes', mode: 'numeric', value: '15' }],
+    onSave: async v => {
+      const min = parseInt(v.min), today = todayStr();
+      if (!(min > 0 && min <= 180)) return showToast('Enter the minutes.', 'error');
+      const rec = (await getEntriesByDate(today)).find(e => e.type === 'recovery');
+      if (rec) await putEntry({ ...rec, stretchMin: (rec.stretchMin || 0) + min });
+      else await addEntry({ date: today, type: 'recovery', saunaMin: 0, coldSessions: 0, stretchMin: min });
+      closeModal(); showToast(`${min} min mobility logged.`); refreshHomeIfVisible();
+    } });
 }
 
 function quickDiet() {

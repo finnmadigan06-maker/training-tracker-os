@@ -209,6 +209,8 @@ function buildGoalsView(evals) {
   const html  = h => { const d = document.createElement('div'); d.innerHTML = h; out.push(d); return d; };
   const none  = t => { const d = emptyCard(t); out.push(d); };
 
+  if (CONFIG.theme) html(`<div class="year-theme">${escapeHtml(CONFIG.theme)}</div>`);
+
   /* 1. Season goals */
   const season = currentSeason(today);
   if (season) {
@@ -259,7 +261,7 @@ function buildGoalsView(evals) {
   return out;
 }
 
-const MONTH_GOALS_MAX = 3;
+const MONTH_GOALS_MAX = 4;
 
 /* 'YYYY-MM' of this or next month */
 function goalMonthKey(which = _goalMonth) {
@@ -303,7 +305,7 @@ function habitCard(ev) {
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map(d => {
     const inside = d >= g.start && d <= g.end, on = cur.days.has(d);
     return `<button class="habit-day${on ? ' on' : ''}" data-habit-day="${d}" ${inside ? '' : 'disabled'} aria-pressed="${on}" aria-label="${fmtDate(d)}">
-      <span>${d === today ? 'Today' : DAY_FULL[strToDate(d).getDay()].slice(0, 3)}</span><b>${on ? '✓' : strToDate(d).getDate()}</b></button>`;
+      <span>${d === today ? 'Today' : DAY_FULL[strToDate(d).getDay()].slice(0, 3)}</span><b>${on ? g.log?.[d] === 'out' ? '🌙' : '✓' : g.log?.[d] ? '✗' : strToDate(d).getDate()}</b></button>`;
   }).join('');
   const grid = Array.from({ length: HABIT_DAYS }, (_, i) => {
     const d = addDays(g.start, i);
@@ -341,9 +343,12 @@ function goalCard(ev) {
 
   let extra = '';
   if (g.kind === 'deadline') {
+    if (g.metric.key === 'checklist') extra += checklistHtml(g);
+    if (g.metric.key === 'linked') { const l = linkedCounts(g, cur.from, minDate(todayStr(), cur.to)); extra += `<div class="goal-note">Met <b>${l.met} of ${l.needMet}</b> · Booked <b>${l.booked} of ${l.needBooked}</b></div>`; }
+    if (g.bonus) extra += `<div class="goal-note">Bonus: ${escapeHtml(g.bonus)}</div>`;
     if (cur.needPerWeek !== undefined && cur.status !== 'done' && cur.elapsed > 0) {
       const u = cur.weight ? ' kg' : '';
-      const f = v => cur.weight ? `${v > 0 ? '+' : ''}${v.toFixed(2)}` : fmtPace(round1(v));
+      const f = v => cur.weight ? `${v > 0 ? '+' : ''}${v.toFixed(2)}` : goalPace(g, v);
       extra += `
         <div class="goal-stats">
           <div><b class="mono">${cur.daysLeft}</b><span>day${cur.daysLeft === 1 ? '' : 's'} left</span></div>
@@ -368,7 +373,7 @@ function goalCard(ev) {
     <div class="counter-control">
       <button class="counter-btn" data-goal-inc="-1" data-goal-id="${g.id}" aria-label="Minus one">${SVG_MINUS}</button>
       <button class="counter-btn" data-goal-inc="1" data-goal-id="${g.id}" aria-label="Plus one">${SVG_PLUS}</button>
-    </div>` : '';
+    </div>` : g.metric.key === 'done' ? `<button class="btn ${g.doneOn ? 'btn-secondary' : 'btn-primary'} btn-sm" data-goal-done="${g.id}">${g.doneOn ? 'Undo' : '✓ Mark done'}</button>` : '';
 
   div.innerHTML = `
     <div class="goal-head">
@@ -391,6 +396,52 @@ function goalCard(ev) {
       <button class="btn btn-ghost btn-sm" data-goal-archive="${g.id}">Archive</button>
     </div>`;
   return div;
+}
+
+/* Checklist goals: tap someone to book them or tick them off */
+function checklistHtml(g) {
+  return `<div class="ck-list">${(g.items || []).map(i => `<button class="ck-row${i.met ? ' ck-met' : ''}" data-ck="${g.id}" data-item="${i.id}">
+    <b>${i.met ? '✓' : i.booked ? '📅' : '○'}</b><span>${escapeHtml(i.name)}${i.sub ? `<i>${escapeHtml(i.sub)}</i>` : ''}</span>
+    <em>${i.met ? `Met ${fmtDay(i.met)}` : i.booked ? `Booked ${fmtDay(i.booked)}` : ''}</em></button>`).join('')}
+    <button class="btn btn-ghost btn-sm" data-ck="${g.id}">+ Add to the list</button></div>`;
+}
+
+function openChecklistItem(goalId, itemId) {
+  const g = loadGoals().find(x => x.id === goalId), i = (g?.items || []).find(x => x.id === itemId) || null;
+  if (!g) return;
+  const c = document.createElement('div');
+  c.innerHTML = `<div class="goal-form">
+    <label class="goal-field"><span>Name</span><input type="text" id="ck-name" class="input-field" maxlength="60" value="${escapeHtml(i?.name || '')}"></label>
+    <label class="goal-field"><span>Who's in it (optional)</span><input type="text" id="ck-sub" class="input-field" maxlength="120" value="${escapeHtml(i?.sub || '')}"></label>
+    ${i ? `<label class="goal-field"><span>Booked for</span><div style="display:flex;gap:8px;"><input type="date" id="ck-booked" class="input-field" value="${i.booked || ''}"><button class="btn btn-secondary" data-ck-set="booked">📅 Booked</button></div></label>
+      <label class="goal-field"><span>Met on</span><div style="display:flex;gap:8px;"><input type="date" id="ck-met" class="input-field" max="${todayStr()}" value="${i.met || todayStr()}"><button class="btn btn-primary" data-ck-set="met">✓ Met</button></div></label>` : ''}
+    <button class="btn ${i ? 'btn-secondary' : 'btn-primary'} btn-full" id="ck-save">${i ? 'Save name' : 'Add'}</button>
+    ${i?.met || i?.booked ? '<button class="btn btn-ghost btn-full" id="ck-clear">Clear the dates</button>' : ''}
+    ${i ? '<button class="btn btn-ghost btn-full" id="ck-del" style="color:var(--red);">Remove from the list</button>' : ''}</div>`;
+  openModal({ title: i ? escapeHtml(i.name) : 'Add to the list', content: c });
+  const save = (patch, msg) => {
+    const name = c.querySelector('#ck-name').value.trim(), sub = c.querySelector('#ck-sub').value.trim();
+    if (!name) return showToast('Add a name.', 'error');
+    updateGoal(goalId, x => {
+      x.items = x.items || [];
+      const n = { ...(i || { id: newId() }), name, sub, ...patch };
+      ['sub', 'booked', 'bookedOn', 'met'].forEach(k => { if (!n[k]) delete n[k]; });
+      const at = x.items.findIndex(y => y.id === n.id);
+      if (at >= 0) x.items[at] = n; else x.items.push(n);
+    });
+    closeModal(); showToast(msg); renderProgress();
+  };
+  c.querySelector('#ck-save').addEventListener('click', () => save({}, i ? 'Saved.' : 'Added.'));
+  c.querySelectorAll('[data-ck-set]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.ckSet, d = c.querySelector(`#ck-${k}`).value;
+    if (!d) return showToast('Pick a date.', 'error');
+    if (k === 'met' && d > todayStr()) return showToast('That date is still to come. Use Booked.', 'error');
+    save(k === 'met' ? { met: d } : { booked: d, bookedOn: i.bookedOn || todayStr() }, k === 'met' ? 'Ticked off.' : `Booked for ${fmtDay(d)}.`);
+  }));
+  c.querySelector('#ck-clear')?.addEventListener('click', () => save({ booked: null, bookedOn: null, met: null }, 'Dates cleared.'));
+  c.querySelector('#ck-del')?.addEventListener('click', () => confirmAction(`Remove ${escapeHtml(i.name)} from the list?`, () => {
+    updateGoal(goalId, x => { x.items = x.items.filter(y => y.id !== i.id); }); showToast('Removed.'); renderProgress();
+  }));
 }
 
 function archivedRow(ev) {
@@ -459,7 +510,7 @@ function openGoalEditor(existing, preset = null, past = false) {
   const types = new Set(g.metric.sessionTypes);
 
   const groups = {};
-  Object.entries(GOAL_METRICS).forEach(([k, m]) => (groups[m.group] = groups[m.group] || []).push([k, m]));
+  Object.entries(GOAL_METRICS).filter(([k]) => k !== 'linked' || g.metric.key === k).forEach(([k, m]) => (groups[m.group] = groups[m.group] || []).push([k, m]));
   const metricOpts = Object.entries(groups).map(([grp, list]) => `
     <optgroup label="${grp}">${list.map(([k, m]) =>
       `<option value="${k}"${g.metric.key === k ? ' selected' : ''}>${m.label}</option>`).join('')}</optgroup>`).join('');
@@ -520,6 +571,7 @@ function openGoalEditor(existing, preset = null, past = false) {
       : m.mode === 'level' ? `Target average${kind === 'deadline' ? '' : ` per ${GOAL_KINDS[kind].unit}`}`
       : kind === 'deadline' ? 'Target' : `Target per ${GOAL_KINDS[kind].unit}`;
     $('#g-unit').textContent = m.unit;
+    if (!isSeason) $('#g-target').closest('.goal-field').style.display = key === 'done' ? 'none' : '';
     c.querySelectorAll('[data-g-kind]').forEach(b => b.classList.toggle('selected', b.dataset.gKind === kind));
     c.querySelectorAll('[data-g-type]').forEach(b => b.classList.toggle('selected', types.has(b.dataset.gType)));
     c.querySelectorAll('[data-g-dir]').forEach(b => b.classList.toggle('selected', b.dataset.gDir === dir));
@@ -537,7 +589,7 @@ function openGoalEditor(existing, preset = null, past = false) {
   $('#g-save').addEventListener('click', () => {
     const key    = $('#g-metric').value;
     let   name   = $('#g-name').value.trim();
-    const target = parseGoalInput(key, $('#g-target').value);
+    const target = key === 'done' && !isSeason ? 1 : parseGoalInput(key, $('#g-target').value);
     const start  = $('#g-start').value;
     const end    = $('#g-end').value;
     if (!name && key.startsWith('test:') && target > 0) {   /* e.g. "Bronco 4:50" */
@@ -552,7 +604,8 @@ function openGoalEditor(existing, preset = null, past = false) {
     if (kind === 'deadline' && !end) return showToast('Pick an end date.', 'error');
     if (kind === 'deadline' && end <= start) return showToast('End date must be after the start date.', 'error');
 
-    const metric = { key };
+    const metric = key === 'linked' ? { ...g.metric } : { key };
+    delete metric.sessionTypes;
     if (key === 'sessions') metric.sessionTypes = [...types];
     if (key === 'nights')   metric.hours = parseFloat($('#g-hours').value) || 8;
     if (key === 'weight')   metric.direction = dir;
@@ -648,6 +701,8 @@ function openHabitEditor(existing) {
         value="${escapeHtml(existing?.name || '')}" placeholder="e.g. Phone away at 10pm"></label>
       <label class="goal-field"><span>Start date (runs ${HABIT_DAYS} days)</span>
         <input type="date" id="h-start" class="input-field" value="${existing?.start || todayStr()}"></label>
+      ${existing?.deadline ? `<label class="goal-field"><span>By, Sunday to Thursday</span><input type="time" id="h-week" class="input-field" value="${existing.deadline.week}"></label>
+        <label class="goal-field"><span>By, Friday and Saturday</span><input type="time" id="h-weekend" class="input-field" value="${existing.deadline.weekend}"></label>` : ''}
       <button class="btn btn-primary btn-full" id="h-save">Save habit</button>
       ${existing ? '<button class="btn btn-ghost btn-full" id="h-delete" style="color:var(--red);">Delete habit</button>' : ''}
     </div>`;
@@ -658,7 +713,9 @@ function openHabitEditor(existing) {
     if (!start) return showToast('Pick a start date.', 'error');
     const end = addDays(start, HABIT_DAYS - 1);
     if (end < todayStr()) return showToast('Those 90 days are already over.', 'error');
-    if (existing) updateGoal(existing.id, g => Object.assign(g, { name, start, end }));
+    const by = existing?.deadline && { week: c.querySelector('#h-week').value, weekend: c.querySelector('#h-weekend').value };
+    if (by && (!by.week || !by.weekend)) return showToast('Pick both times.', 'error');
+    if (existing) updateGoal(existing.id, g => Object.assign(g, { name, start, end }, by ? { deadline: by } : {}));
     else saveGoals([...loadGoals(), { id: `habit-${Date.now().toString(36)}`, name, scope: 'habit', kind: 'habit', start, end, days: [] }]);
     closeModal(); showToast('Habit saved.'); renderProgress();
   });
@@ -696,7 +753,7 @@ function attachProgressHandlers(entries, evals) {
   on('#season-new',      () => openSeasonEditor(null));
   on('#habit-new',       () => openHabitEditor(null));
   on('[data-habit-edit]', el => openHabitEditor(loadGoals().find(g => g.id === el.dataset.habitEdit)));
-  on('[data-habit-day]', el => { const h = activeHabit(); if (h) toggleHabitDay(h.id, el.dataset.habitDay); renderProgress(); });
+  on('[data-habit-day]', el => { const h = activeHabit(); if (h?.deadline) return openHabitNight(h, el.dataset.habitDay, renderProgress); if (h) toggleHabitDay(h.id, el.dataset.habitDay); renderProgress(); });
   body.querySelector('#past-goals')?.addEventListener('toggle', e => { _pastOpen = e.target.open; });
   on('[data-prog-view]',    el => { _progView = el.dataset.progView; renderProgress(); });
   on('[data-weight-range]', el => { _weightRange = el.dataset.weightRange; renderProgress(); });
@@ -709,6 +766,8 @@ function attachProgressHandlers(entries, evals) {
   body.querySelector('#goal-new')?.addEventListener('click', () => openGoalEditor());
   const goalById = id => loadGoals().find(g => g.id === id);
   on('[data-goal-edit]', el => { const g = goalById(el.dataset.goalEdit); if (g) openGoalEditor(g, null, !!el.dataset.past); });
+  on('[data-ck]', el => openChecklistItem(el.dataset.ck, el.dataset.item));
+  on('[data-goal-done]', el => { updateGoal(el.dataset.goalDone, g => { if (g.doneOn) delete g.doneOn; else g.doneOn = todayStr(); }); renderProgress(); });
   on('[data-goal-archive]', el => {
     updateGoal(el.dataset.goalArchive, g => { g.archived = true; g.archivedOn = todayStr(); });
     showToast('Goal archived.'); renderProgress();
@@ -740,6 +799,7 @@ function goalShortText(ev) {
   const g = ev.goal, cur = ev.current;
   if (!cur) return '';
   if (cur.habit) return `${ev.streak} day streak`;
+  if (cur.milestoneGoal) return '';
   const fv = v => fmtGoalValue(g, v);
   if (cur.test)   return `${fv(cur.value)} → ${fv(g.target)}`;
   if (cur.weight) return cur.value === null ? '--' : `${cur.value.toFixed(1)} → ${g.target} kg`;

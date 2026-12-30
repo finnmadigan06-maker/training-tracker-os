@@ -13,7 +13,13 @@
    scope 'season': kind 'deadline' + seasonId, levels {floor, target, stretch}
      (target is also goal.target) and obstacle {when, then}
    scope 'month':  kind 'deadline' over one calendar month, + month 'YYYY-MM'
-   scope 'habit':  kind 'habit', 90 days from start, days: ['YYYY-MM-DD'] ticked
+   scope 'habit':  kind 'habit', 90 days from start, days: ['YYYY-MM-DD'] ticked,
+     or with deadline {week, weekend}: log {date: answer}, see checkins.js
+
+   metric 'checklist': items [{ id, name, sub?, booked?, bookedOn?, met? }] on the goal
+   metric 'linked':    another goal's checklist, { goal: id, met: 3, booked: 2 }
+   metric 'done':      a yes / no goal, doneOn on the goal
+   levelNotes {floor, target, stretch}, bonus: extra words shown on the card
    ============================================================ */
 
 const GOAL_KINDS = {
@@ -80,6 +86,9 @@ const GOAL_METRICS = {
   'limit:monsters':   { group: 'Limits', label: 'Monsters per week (at most)', unit: 'cans', mode: 'limit', whole: true },
   ...Object.fromEntries(Object.entries(METRICS).map(([k, m]) => [`test:${k}`,
     { group: 'Tests, lifts and skills', label: m.label, get unit() { return m.unit; }, mode: 'test', lower: !!m.lower }])),
+  'checklist':        { group: 'Checklists', label: 'Checklist (tick off with a date)', unit: 'met', mode: 'count', whole: true },
+  'linked':           { group: 'Checklists', label: 'Part of another checklist', unit: '', mode: 'count', whole: true },
+  'done':             { group: 'Checklists', label: 'Yes / no (tick when done)', unit: '', mode: 'count', whole: true },
   'manual':           { group: 'Manual', label: 'Manual count (+1 / -1)', unit: '', mode: 'count', whole: true },
 };
 
@@ -137,6 +146,9 @@ function fmtPace(v) {
   return v % 1 === 0 ? String(v) : v.toFixed(1);
 }
 
+/* A pace, with its euro sign for money goals */
+const goalPace = (goal, v) => ['total:income', 'total:fund'].includes(goal.metric.key) ? eur(Math.round(v)) : fmtPace(round1(v));
+
 function goalUnit(goal) {
   const u = goalMetric(goal).unit;
   return u ? ` ${u}` : '';
@@ -168,6 +180,9 @@ function goalValue(goal, entries, from, to) {
   if (k === 'manual') {
     return sumBy((goal.manualLog || []).filter(l => l.date >= from && l.date <= to), l => l.delta);
   }
+  if (k === 'checklist') return checklistMet(goal.items, from, to);
+  if (k === 'linked') { const l = linkedCounts(goal, from, to); return l.met + l.booked; }
+  if (k === 'done') return goal.doneOn && goal.doneOn <= to ? 1 : 0;
   if (k === 'limit:monsters') return monsterCount(from, to);   /* kept outside the entries store */
   if (k === 'total:income' || k === 'total:fund') return moneySum(k.slice(6), entries, from, to);
   const es = entriesBetween(entries, from, to);
@@ -182,6 +197,16 @@ function goalValue(goal, entries, from, to) {
     return es.filter(e => e.type === 'sleep' && (sleepHoursOf(e) ?? 0) >= goal.metric.hours).length;
   }
   return GOAL_METRICS[k].value(es);
+}
+
+const checklistMet = (items, from, to) => (items || []).filter(i => i.met && i.met >= from && i.met <= to).length;
+
+/* "3 met, plus 2 more booked": extra people met count as booked too */
+function linkedCounts(goal, from, to) {
+  const need = goal.metric, items = loadGoals().find(g => g.id === need.goal)?.items || [];
+  const met = checklistMet(items, from, to);
+  const booked = items.filter(i => i.booked && (i.bookedOn || i.booked) <= to && !(i.met && i.met <= to)).length;
+  return { met: Math.min(need.met, met), booked: Math.min(need.booked, booked + Math.max(0, met - need.met)), needMet: need.met, needBooked: need.booked };
 }
 
 /* Weekly weight averages, oldest first: [{ monday, avg, count }] */
@@ -216,6 +241,11 @@ function evalWindow(goal, entries, from, to, today, opts = {}) {
   const fv   = v => fmtGoalValue(goal, v);
   const base = { from, to, ended, daysLeft, total, elapsed, frac };
 
+  if (goal.metric.key === 'done') {   /* yes / no: no pace to judge */
+    const v = goalValue(goal, entries, from, asOf), r = { ...base, value: v, text: v ? 'Done' : 'Not done yet', bar: v, milestoneGoal: true };
+    return v ? { ...r, status: 'done', line: `Done on ${fmtDay(goal.doneOn)}` } : ended ? { ...r, status: 'missed', line: 'Missed' }
+      : elapsed === 0 ? { ...r, status: 'pending', line: `Starts ${fmtDay(from)}` } : { ...r, status: 'open', line: `By ${fmtDay(to)}` };
+  }
   if (m.mode === 'test') return evalTest(goal, entries, base, today);
 
   /* Weight with a deadline: progress from the start weight to the target */
@@ -237,9 +267,9 @@ function evalWindow(goal, entries, from, to, today, opts = {}) {
     const status = ratio >= 1 ? 'on' : ratio >= SLIGHT ? 'slight' : 'behind';
     const need = daysLeft <= 7
       ? `${fv(round1(remaining))} more by ${fmtDay(to)}`
-      : `${fmtPace(round1(r.needPerWeek))} a week from now`;
+      : `${goalPace(goal, r.needPerWeek)} a week from now`;
     const line = status === 'on'
-      ? `${text}. You need ${daysLeft <= 7 ? need : `${fmtPace(round1(r.needPerWeek))} this week`}. On track so far`
+      ? `${text}. You need ${daysLeft <= 7 ? need : `${goalPace(goal, r.needPerWeek)} this week`}. On track so far`
       : status === 'slight'
         ? `${text}. You need ${need}. Slightly behind`
         : `${text}. Behind: you need ${need} to make it`;
@@ -411,7 +441,7 @@ function goalChipFor(ev) {
 function goalLevelsHtml(ev) {
   return `<div class="goal-stats goal-levels">${GOAL_LEVELS.map(([k, label]) => {
     const met = levelMet(ev, k);
-    return `<div class="${met ? 'met' : ''}"><b class="mono">${fmtGoalValue(ev.goal, ev.goal.levels[k])}</b><span>${met ? '✓ ' : ''}${label}</span></div>`;
+    return `<div class="${met ? 'met' : ''}"><b class="mono">${fmtGoalValue(ev.goal, ev.goal.levels[k])}</b><span>${met ? '✓ ' : ''}${label}</span>${ev.goal.levelNotes?.[k] ? `<span class="level-note">${escapeHtml(ev.goal.levelNotes[k])}</span>` : ''}</div>`;
   }).join('')}</div>`;
 }
 
@@ -433,12 +463,16 @@ const HABIT_DAYS = 90;
 
 function evalHabit(goal, today) {
   const asOf = minDate(today, goal.end);
-  const days = new Set((goal.days || []).filter(d => d >= goal.start && d <= asOf));
+  const days = new Set([...habitDone(goal)].filter(d => d >= goal.start && d <= asOf));
   const elapsed = today < goal.start ? 0 : daysDiff(goal.start, asOf) + 1;
   const ended = today > goal.end;
   let streak = 0, best = 0, run = 0;
   for (let d = goal.start; d <= asOf; d = addDays(d, 1)) { run = days.has(d) ? run + 1 : 0; best = Math.max(best, run); }
-  for (let d = days.has(asOf) || ended ? asOf : addDays(asOf, -1); days.has(d); d = addDays(d, -1)) streak++;
+  /* Not answered yet doesn't break the streak: tonight, or last night until tomorrow */
+  let last = asOf;
+  if (!days.has(last) && !ended && !goal.log?.[last]) last = addDays(last, -1);
+  if (goal.deadline && last < asOf && !goal.log?.[last]) last = addDays(last, -1);
+  for (let d = last; days.has(d); d = addDays(d, -1)) streak++;
   const status = ended ? 'ended' : elapsed === 0 ? 'pending' : streak > 0 || elapsed === 1 ? 'on' : 'behind';
   const line = elapsed === 0 ? `Starts ${fmtDay(goal.start)}`
     : `${ended ? 'Finished' : `Day ${elapsed} of ${HABIT_DAYS}`}: done ${days.size} of ${elapsed} days. Best streak ${best}`;
@@ -479,7 +513,7 @@ function evaluateGoal(goal, entries, today = todayStr()) {
         if (cur.weight) x = `${(cur.start + (goal.target - cur.start) * f).toFixed(1)} kg`;
         else if (goalMetric(goal).mode === 'count') {
           const raw = goal.target * f;
-          x = `${goalMetric(goal).whole ? Math.ceil(raw) : fmtPace(round1(raw))}${goalUnit(goal)}`;
+          x = `${goalMetric(goal).whole ? Math.ceil(raw) : goalPace(goal, raw)}${goalUnit(goal)}`;
         }
         if (x) cur.milestone = `This month: reach ${x} by ${fmtDay(eom)} to stay on track`;
       }
@@ -538,6 +572,7 @@ const STATUS_CHIP = {
   behind:  ['chip-bad',  'Behind'],
   missed:  ['chip-bad',  'Missed'],
   pending: ['chip-none', 'Not started'],
+  open:    ['chip-none', 'To do'],
   noresult: ['chip-none', 'No result yet'],
   baseline: ['chip-none', 'Baseline set'],
   ended:   ['chip-none', 'Finished'],

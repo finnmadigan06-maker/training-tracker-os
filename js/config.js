@@ -200,18 +200,21 @@ const DEFAULT_CONFIG = {
     caloriesHard:  2630,
     caloriesLight: 2150,
     protein:       160,       /* g a day */
-    steps:         12000,
+    steps:         10000,
     wake:          '05:30',   /* weekdays */
     wakeGraceMin:  10,        /* up by 5:40 still counts */
     fundWeekly:    250,       /* planned euro a week into the emergency fund (finish date only) */
     fundGoal:      6000,      /* emergency fund goal */
-    sideIncomeWeekly: 250,    /* side income a week, 0 = not set */
+    sideIncomeWeekly: 200,    /* side income a week, 0 = not set */
     weightKg:      71,
     weightBy:      '2027-03-01',
     photosUrl:     '',        /* progress photos album (link only) */
   },
 
-  /* Weekly plan: your default week (session type keys, see plan.js) */
+  /* A small line at the top of Goals */
+  theme: 'Enjoy the grind, adore the journey.',
+
+  /* Weekly plan: your default week (sessions, see plan.js) */
   plan: {
     firstWeek: '2026-12-28',
     template: { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] },
@@ -361,7 +364,9 @@ function resetConfig() {
   const yearPage = CONFIG.migrations?.yearPage;   /* don't bring back events deleted since */
   const sources = CONFIG.money?.sources;   /* old side income points at these */
   const matches = CONFIG.matches;   /* old games point at these teams */
+  const theme = CONFIG.theme;
   CONFIG = deepClone(DEFAULT_CONFIG);
+  CONFIG.theme = theme;
   if (matches) CONFIG.matches = matches;
   if (seasons?.length) CONFIG.seasons = seasons;
   if (sources?.length) CONFIG.money.sources = sources;

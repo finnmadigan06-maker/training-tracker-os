@@ -61,6 +61,9 @@ function buildDataCard() {
       <button class="btn btn-secondary" id="s-export">Download backup</button>
       <button class="btn btn-secondary" id="s-import-trigger">Import backup</button>
     </div>
+    <button class="btn btn-secondary btn-full mt-8" id="s-plan-trigger">Add plan from file</button>
+    <input type="file" id="s-plan-file" accept=".json"
+      style="position:absolute;opacity:0;pointer-events:none;width:0;height:0;">
     <button class="btn btn-ghost btn-sm" id="s-verify-trigger" style="padding-left:0;margin-top:8px;">Check against a backup file</button>
     <input type="file" id="s-import-file" accept=".json"
       style="position:absolute;opacity:0;pointer-events:none;width:0;height:0;">
@@ -106,6 +109,8 @@ function buildTargetsCard() {
   const head = txt => `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-secondary);padding:10px 0 2px;">${txt}</div>`;
   return card('Targets', `
     <div class="form-sublabel">Food and steps fill in each week's plan. Change a single day in the plan itself.</div>
+    ${head('Year')}
+    ${sRowStr('Theme', 'at the top of Goals', 'theme', escapeHtml(CONFIG.theme || ''), 'text')}
     ${head('Food')}
     ${sRow('Calories', 'kcal, average day', 'targets.caloriesBase', t.caloriesBase, 1000, 6000, false, '', 10)}
     ${sRow('Calories, hard day', 'kcal', 'targets.caloriesHard', t.caloriesHard, 1000, 6000, false, '', 10)}
@@ -411,6 +416,15 @@ function attachSettingsHandlers() {
       );
     };
     reader.readAsText(file);
+  });
+
+  /* Merge a plan file (see planload.js) */
+  body.querySelector('#s-plan-trigger')?.addEventListener('click', () => body.querySelector('#s-plan-file').click());
+  body.querySelector('#s-plan-file')?.addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = '';
+    try { await openPlanFile(await file.text()); } catch (err) { showToast(err.message, 'error'); }
   });
 
   /* Check a backup file against what is stored in the cloud */

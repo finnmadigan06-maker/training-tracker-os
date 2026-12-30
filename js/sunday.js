@@ -60,6 +60,12 @@ async function reviewNumbers(monday, data) {
   const wakes = weekdays.filter(d => { const s = es.find(e => e.type === 'sleep' && e.date === d); return s?.wakeTime && wakeOk(s.wakeTime); }).length;
   row(`${t.wake} wakes`, `${wakes} / 5`, '5 / 5', weekdays.length ? wakes === weekdays.length : null);
 
+  /* Alarm, once it's being answered */
+  if (es.some(e => e.type === 'alarm')) {
+    const yes = weekdays.filter(d => alarmOn(es, d)).length;
+    row('Alarm not snoozed', `${yes} / 5`, '5 / 5', weekdays.length ? yes === weekdays.length : null);
+  }
+
   /* Sleep */
   if (data.avgHoursInBed !== null) {
     const target = CONFIG.recoveryScore.sleepTarget;
@@ -82,8 +88,9 @@ async function reviewNumbers(monday, data) {
       kcal += n.calories;
       if (n.protein > 0) { prot += n.protein; protT += target.protein; protN++; }
     }
-    row('Calories', `${Math.round(kcal / nut.length).toLocaleString('en-IE')} avg`, 'no day 300+ over', over === 0,
-      `${nut.length} day${nut.length === 1 ? '' : 's'} logged${over ? `, ${over} over` : ''}`);
+    const on = caloriesOnPlan(plan, monday, es, today).hit;
+    row('Calories on plan', `${on} / 7`, `${CAL_DAYS} days within ${CAL_BAND}`, on >= CAL_DAYS,
+      `${fmtInt(kcal / nut.length)} avg, ${nut.length} day${nut.length === 1 ? '' : 's'} logged${over ? `, ${over} over by 300+` : ''}`);
     if (protN) row('Protein', `${Math.round(prot / protN)} g avg`, `${Math.round(protT / protN)} g`, prot >= protT);
   }
 
@@ -107,7 +114,7 @@ async function reviewNumbers(monday, data) {
   /* Money */
   const cash = await getEntriesByDateRange(monday, sunday);
   const fund = moneySum('fund', cash, monday, sunday), side = moneySum('income', cash, monday, sunday);
-  if (t.sideIncomeWeekly > 0) row('Side income', eur(side), eur(t.sideIncomeWeekly), side >= t.sideIncomeWeekly);
+  if (t.sideIncomeWeekly > 0) row('Side income', eur(side), `${eur(t.sideIncomeWeekly)} or a paid job`, sideIncomeOk(cash, monday, sunday));
   else if (side) row('Side income', eur(side), '', null);
   /* Lump deposits: the running total, not judged by the week */
   row('Emergency fund', eur(moneySum('fund', await getEntriesByType('fund'), '0000', last)), `${eur(t.fundGoal)} in total`, null,

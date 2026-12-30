@@ -448,7 +448,7 @@ async function fillWeekMoney(root, monday) {
     <div class="wc-head"><div class="form-label">Emergency fund<div class="form-sublabel">Total ${eur(moneySum('fund', entries))} of ${eur(t.fundGoal)}</div></div>
       <div class="wc-inputs">${chip(fund, 0)}<button class="btn btn-secondary btn-sm" data-wm="fund">+ Add</button></div></div>
     <div class="wc-head" style="margin-top:8px;"><div class="form-label">Side income</div>
-      <div class="wc-inputs">${chip(inc, t.sideIncomeWeekly)}<button class="btn btn-secondary btn-sm" data-wm="income">+ Add</button></div></div>
+      <div class="wc-inputs">${sideIncomeOk(entries, monday, to) && t.sideIncomeWeekly > 0 ? `<span class="chip chip-good">● ${eur(inc)} / ${eur(t.sideIncomeWeekly)}</span>` : chip(inc, t.sideIncomeWeekly)}<button class="btn btn-secondary btn-sm" data-wm="income">+ Add</button></div></div>
     <button class="btn btn-ghost btn-sm" data-wm="page" style="padding-left:0;margin-top:6px;">Open Money ›</button>`;
   box.querySelectorAll('[data-wm]').forEach(b => b.addEventListener('click', () =>
     ({ fund: () => openFundModal(false), income: () => openIncomeModal(), page: () => showScreen('money') })[b.dataset.wm]()));
